@@ -28,7 +28,7 @@ extension UIImage {
 
         let albumName =
             name ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-            ?? "Aidoku"
+            ?? NSLocalizedString("AIDOKU")
         func fallback() {
             UIImageWriteToSavedPhotosAlbum(self, nil, nil, nil)
             LogManager.logger.error("Failed to save image to album: \(albumName)")

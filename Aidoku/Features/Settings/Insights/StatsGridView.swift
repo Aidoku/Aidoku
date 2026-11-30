@@ -15,9 +15,7 @@ struct StatsGridView: View {
     var chartSingularLabel: String?
     let chartData: [YearlyMonthData]
     let items: [SmallStatData]
-
-    @Binding var height: CGFloat
-
+    let availableWidth: CGFloat
     @State private var expandedIndex: Int?
     @State private var selectedChartYear: Int? // nil is all-time
 
@@ -63,151 +61,120 @@ struct StatsGridView: View {
     }
 
     private var usingHorizontalLayout: Bool {
-        let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
-        let orientation =
-            if #available(iOS 16.0, *) {
-                scene?.effectiveGeometry.interfaceOrientation
-            } else {
-                scene?.interfaceOrientation
-            }
-        return orientation == .landscapeLeft || orientation == .landscapeRight
+        if #available(iOS 16.0, *) {
+            availableWidth >= 900
+        } else {
+            false
+        }
+    }
+
+    private var statsWidth: CGFloat {
+        usingHorizontalLayout ? (availableWidth - Self.spacing) / 2 : availableWidth
+    }
+
+    private var normalSquare: CGFloat {
+        max(0, (statsWidth - 2 * Self.spacing) / 3)
+    }
+
+    private var expandedSquare: CGFloat {
+        normalSquare * 2 + Self.spacing
+    }
+
+    private var statsHeight: CGFloat {
+        let normalHeight = normalSquare > Self.largestSquareSize ? normalSquare / 2 : normalSquare
+        guard let expandedIndex, expandedIndex < items.count else { return normalHeight }
+        let expandedHeight = size(for: expandedIndex, normal: normalSquare, expanded: expandedSquare).height
+        return max(expandedHeight, normalHeight * 2 + Self.spacing)
+    }
+
+    private var currentChartHeight: CGFloat {
+        let minimumHeight = Self.chartHeight + (chartIsExpanded ? Self.chartExpansionHeight : 0)
+        let normalHeight = normalSquare > Self.largestSquareSize ? normalSquare / 2 : normalSquare
+        return usingHorizontalLayout ? max(normalHeight, minimumHeight) : minimumHeight
     }
 
     var body: some View {
-        if usingHorizontalLayout {
-            HStack(spacing: Self.spacing) {
-                mainContent
+        Group {
+            if usingHorizontalLayout {
+                HStack(alignment: .top, spacing: Self.spacing) {
+                    mainContent
+                }
+            } else {
+                VStack(spacing: Self.spacing) {
+                    mainContent
+                }
             }
-            .animation(.easeInOut, value: expandedIndex)
-        } else {
-            VStack(spacing: Self.spacing) {
-                mainContent
-            }
-            .animation(.easeInOut, value: expandedIndex)
         }
+        .frame(maxWidth: .infinity)
     }
 
     @ContentBuilder
     var mainContent: some View {
         // monthly chart
         if #available(iOS 16.0, *) {
-            let defaultChartHeight = Self.chartHeight + (chartIsExpanded ? Self.chartExpansionHeight : 0)
-            GeometryReader { geo in
-                let totalSpacing = 2 * Self.spacing
-                let normalSquare = (geo.size.width - totalSpacing) / 3
-
-                let totalHeight = usingHorizontalLayout ? normalSquare : defaultChartHeight
-
-                InsightPlatterView {
-                    VStack(spacing: 4) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: -8) {
-                                let total = selectedChartTotal
-                                Text(total, format: .number.notation(.compactName))
-                                    .contentTransition(.numericText())
-                                    .font(.system(size: 64).weight(.bold))
-                                    .minimumScaleFactor(0.5)
-                                Text(total == 1 ? chartSingularLabel ?? chartLabel : chartLabel)
-                                    .font(.system(size: 17).weight(.semibold))
-                                    .padding(.bottom, 5)
-                            }
-                            .frame(width: 120, alignment: .leading)
-
-                            YearlyMonthChartView(data: selectedChartData)
-                                .padding(.vertical, 2)
+            InsightPlatterView {
+                VStack(spacing: 4) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: -8) {
+                            let total = selectedChartTotal
+                            Text(total, format: .number.notation(.compactName))
+                                .contentTransition(.numericText())
+                                .font(.system(size: 64).weight(.bold))
+                                .minimumScaleFactor(0.5)
+                            Text(total == 1 ? chartSingularLabel ?? chartLabel : chartLabel)
+                                .font(.system(size: 17).weight(.semibold))
+                                .padding(.bottom, 5)
                         }
-                        .padding(12)
-                        .frame(
-                            height: usingHorizontalLayout
-                                ? normalSquare - (chartIsExpanded ? Self.chartExpansionHeight : 0)
-                                : Self.chartHeight
-                        )
+                        .frame(width: 120, alignment: .leading)
 
-                        if chartIsExpanded {
-                            ScrollView(.horizontal) {
-                                HStack(spacing: 2) {
-                                    YearSelectorView(selectedYear: $selectedChartYear)
-                                    ForEach(chartData, id: \.year) { yearlyData in
-                                        YearSelectorView(year: yearlyData.year, selectedYear: $selectedChartYear)
-                                    }
+                        YearlyMonthChartView(data: selectedChartData)
+                            .padding(.vertical, 2)
+                    }
+                    .padding(12)
+                    .frame(height: currentChartHeight - (chartIsExpanded ? Self.chartExpansionHeight : 0))
+
+                    if chartIsExpanded {
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 2) {
+                                YearSelectorView(selectedYear: $selectedChartYear)
+                                ForEach(chartData, id: \.year) { yearlyData in
+                                    YearSelectorView(year: yearlyData.year, selectedYear: $selectedChartYear)
                                 }
                             }
-                            .padding(.horizontal)
-                            .scrollClipDisabledPlease()
                         }
+                        .padding(.horizontal)
+                        .scrollClipDisabledPlease()
                     }
-                    .frame(
-                        height: totalHeight,
-                        alignment: .top
-                    )
-                    .frame(maxWidth: .infinity)
                 }
-                .onTapGesture {
-                    if expandedIndex == items.count {
-                        expandedIndex = nil
-                        if chartCanExpand {
-                            height -= Self.chartExpansionHeight
-                        }
-                    } else {
-                        expandedIndex = items.count
-                        if chartCanExpand {
-                            height += Self.chartExpansionHeight
-                        }
-                    }
+                .frame(height: currentChartHeight, alignment: .top)
+                .frame(maxWidth: .infinity)
+            }
+            .onTapGesture {
+                withAnimation(.easeInOut) {
+                    expandedIndex = expandedIndex == items.count ? nil : items.count
                 }
             }
-            .frame(height: usingHorizontalLayout ? nil : defaultChartHeight)
         }
 
         // small stats blocks
-        GeometryReader { geo in
-            let totalSpacing = 2 * Self.spacing
-            let normalSquare = (geo.size.width - totalSpacing) / 3
-            let expandedSquare = normalSquare * 2 + Self.spacing
-
-            let isTooLargeForSquare = normalSquare > Self.largestSquareSize
-
-            ZStack(alignment: .topLeading) {
-                ForEach(0..<3) { i in
-                    squareView(
-                        index: i,
-                        size: size(for: i, normal: normalSquare, expanded: expandedSquare),
-                        expanded: expandedIndex == i
-                    )
-                    .matchedGeometryEffect(id: i, in: animation)
-                    .position(position(for: i, normal: normalSquare, expanded: expandedSquare))
-                    .zIndex(expandedIndex == i ? 1 : 0)
-                    .onTapGesture {
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<3) { i in
+                squareView(
+                    index: i,
+                    size: size(for: i, normal: normalSquare, expanded: expandedSquare),
+                    expanded: expandedIndex == i
+                )
+                .matchedGeometryEffect(id: i, in: animation)
+                .position(position(for: i, normal: normalSquare, expanded: expandedSquare))
+                .zIndex(expandedIndex == i ? 1 : 0)
+                .onTapGesture {
+                    withAnimation(.easeInOut) {
                         expandedIndex = expandedIndex == i ? nil : i
                     }
                 }
             }
-            .frame(
-                width: geo.size.width,
-                height: {
-                    if isTooLargeForSquare {
-                        normalSquare / 2
-                    } else {
-                        expandedIndex == nil || expandedIndex == items.count ? normalSquare : expandedSquare
-                    }
-                }()
-            )
-            .background(GeometryReader { geometry in
-                Color.clear
-                    .onAppear {
-                        height = geometry.frame(in: .local).size.height
-                            + Self.chartHeight
-                            + Self.spacing
-                            + (chartIsExpanded ? Self.chartExpansionHeight : 0)
-                    }
-                    .onChange(of: geometry.size) { _ in
-                        height = geometry.frame(in: .local).size.height
-                            + Self.chartHeight
-                            + Self.spacing
-                            + (chartIsExpanded ? Self.chartExpansionHeight : 0)
-                    }
-            })
         }
+        .frame(width: statsWidth, height: statsHeight)
     }
 
     func size(for i: Int, normal: CGFloat, expanded: CGFloat) -> CGSize {

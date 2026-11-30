@@ -7,6 +7,7 @@
 */
 
 // General
+"AIDOKU" = "Aidoku";
 "CONTINUE" = "Continue";
 "CANCEL" = "Cancel";
 "OK" = "OK";
@@ -876,3 +877,40 @@
 "TOGGLE_BARS" = "Toggle bar visibility";
 "CLOSE_READER" = "Close reader";
 "TOGGLE_PAGE_OFFSET" = "Toggle page offset";
+
+// Year in Review
+"AIDOKU_YEAR_IN_REVIEW" = "Aidoku Year in Review";
+"AIDOKU_YEAR_IN_REVIEW_%@" = "Aidoku Year in Review %@";
+"MY_YEAR_IN_REVIEW" = "My Year In Review";
+"YEAR_IN_REVIEW_%@" = "%@ Year in Review";
+"YEAR_IN_REVIEW_TAGLINE" = "Review your year of reading.";
+"NO_YEAR_IN_REVIEW_DATA" = "No Year in Review Data";
+"NO_YEAR_IN_REVIEW_DATA_TEXT" = "Come back next year.";
+"YEAR_IN_REVIEW_HIDDEN" = "Aidoku Year in Review Hidden";
+"YEAR_IN_REVIEW_HIDDEN_MESSAGE" = "You can find your review in Insights through the end of the year.";
+"YEAR_IN_REVIEW_INTRO" = "Your reading time, most read series, and monthly activity of the year.";
+"YEAR_IN_REVIEW_DATE_RANGE" = "Includes reading data from January 1st through November 30th.";
+"RESET_YEAR_IN_REVIEW" = "Reset Year in Review?";
+"RESET_YEAR_IN_REVIEW_TEXT" = "This will delete your saved Year in Review data. Your reading history will not be affected. The review can regenerate the next time you launch the app, if it's still available.";
+"SWIPE_TO_CONTINUE" = "Swipe to continue.";
+"MOST_ACTIVE_DAY" = "Most Active Day";
+"MONTHLY_READING_TIME" = "Monthly Reading Time";
+"TOTAL_READING_TIME" = "Total Reading Time";
+"MOST_READ_SERIES" = "Most Read Series";
+"SHARE_YOUR_RECAP" = "Share Your Recap";
+"YEAR_IN_REVIEW_SHARE_ERROR" = "Unable to Share Year in Review";
+"SHARE_IMAGES_UNAVAILABLE" = "Share images aren’t available for this review.";
+"TOP_SERIES" = "Top Series";
+"HIGHLIGHTED_SERIES" = "Highlighted Series";
+"SERIES_READ" = "Series Read";
+"VIEW_ALL_%@_SERIES" = "View all %@ series";
+"%@_MINUTES_READ" = "%@ minutes read";
+"1_MINUTE_READ" = "1 minute read";
+"MINUTES_READ" = "minutes read";
+"MINUTE_READ" = "minute read";
+"CHAPTERS_READ" = "chapters read";
+"CHAPTER_READ" = "chapter read";
+"DAYS_TOTAL" = "days total";
+"HOURS_TOTAL" = "hours total";
+"MINUTES_PER_DAY" = "minutes per day";
+"PERFECT" = "Perfect";
