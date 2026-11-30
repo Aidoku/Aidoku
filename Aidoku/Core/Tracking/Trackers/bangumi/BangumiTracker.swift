@@ -193,7 +193,7 @@ private extension BangumiTracker {
         if (subject.volumes ?? 0) > 0 || (subject.eps ?? 0) > 0 {
             return .completed
         }
-        return .ongoing
+        return .unknown
     }
 
     func getSubjectType(for subject: BangumiSubject) -> MediaType {
