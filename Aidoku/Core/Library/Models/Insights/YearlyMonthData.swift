@@ -22,7 +22,7 @@ enum Month: Int, CaseIterable {
     case december
 }
 
-struct MonthData {
+struct MonthData: Codable, Sendable {
     var january: Int = 0
     var february: Int = 0
     var march: Int = 0

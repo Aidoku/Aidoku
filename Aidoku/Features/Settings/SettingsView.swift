@@ -15,6 +15,11 @@ struct SettingsView: View {
     @State private var categoriesAndGroups: [String] = []
     @State private var categoriesLoaded = false
 
+    @ObservedObject private var recapManager = YearInReviewManager.shared
+    @StateObject private var recapButtonHidden = UserDefaultsBool(key: AppSettings.flags.dismissedYearInReview2026.key)
+    @State private var showRecapSheet = false
+    @State private var showRecapHiddenAlert = false
+
     @State private var searchText: String = ""
     @State private var searchResult: SettingSearchResult?
 
@@ -27,6 +32,11 @@ extension SettingsView {
     var body: some View {
         List {
             if searchText.isEmpty {
+                if recapManager.isAvailable && !recapButtonHidden.value {
+                    Group {
+                        yearInReviewButton
+                    }
+                }
                 ForEach(Self.settings.indices, id: \.self) { offset in
                     let setting = Self.settings[offset]
                     SettingView(setting: setting, onChange: onSettingChange)
@@ -122,6 +132,20 @@ extension SettingsView {
         .onChange(of: searchText) { _ in
             search()
         }
+        .animation(.default, value: recapManager.isAvailable)
+        .fullScreenCover(isPresented: $showRecapSheet) {
+            if let snapshot = recapManager.snapshot, let summary = snapshot.summary {
+                YearInReviewView(summary: summary, timeZone: TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current)
+            }
+        }
+        .alert(NSLocalizedString("YEAR_IN_REVIEW_HIDDEN"), isPresented: $showRecapHiddenAlert) {
+            Button(NSLocalizedString("OK"), role: .cancel) {}
+        } message: {
+            Text(NSLocalizedString("YEAR_IN_REVIEW_HIDDEN_MESSAGE"))
+        }
+        .task {
+            await recapManager.refresh()
+        }
         .task {
             guard !categoriesLoaded else { return }
             await updateCategories()
@@ -131,6 +155,20 @@ extension SettingsView {
                 await updateCategories()
             }
         }
+    }
+
+    @ContentBuilder
+    var yearInReviewButton: some View {
+        YearInReviewOpenCell {
+            showRecapSheet = true
+        } onClose: {
+            withAnimation {
+                recapButtonHidden.value = true
+            }
+            showRecapHiddenAlert = true
+        }
+        .listRowInsets(.zero)
+        .foregroundStyle(.primary)
     }
 }
 
@@ -287,6 +325,7 @@ extension SettingsView {
                         }
                         await SourceManager.shared.clearSources()
                         await SourceManager.shared.clearSourceLists()
+                        await YearInReviewManager.shared.clear()
                         NotificationCenter.default.post(name: .updateLibrary, object: nil)
                         NotificationCenter.default.post(name: .updateHistory, object: nil)
                         NotificationCenter.default.post(name: .updateTrackers, object: nil)
@@ -299,7 +338,7 @@ extension SettingsView {
         }
     }
 
-    @ViewBuilder
+    @ContentBuilder
     func pageContentHandler(_ key: String) -> (some View)? {
         if key == "Library.categories" {
             CategoriesView(categories: $categoriesOnly)
@@ -332,7 +371,7 @@ extension SettingsView {
         }
     }
 
-    @ViewBuilder
+    @ContentBuilder
     func customContentHandler(_ setting: Setting) -> some View {
         if setting.key == AppSettings.appearance.layout.key {
             LayoutSettingView()
