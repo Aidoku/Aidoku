@@ -41,6 +41,7 @@ struct SourceImageView: View {
         ) { state in
             if state.imageContainer?.type == .gif, let data = state.imageContainer?.data {
                 GIFImage(
+                    image: state.imageContainer?.image, // static fallback for single-frame gifs, which Gifu never draws
                     data: data,
                     contentMode: contentMode
                 )
