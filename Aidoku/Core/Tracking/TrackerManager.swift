@@ -46,6 +46,14 @@ actor TrackerManager {
 
     struct TrackingState: Codable {
         var pendingPageUpdates: [PageTrackUpdate] = []
+
+        mutating func finishBatch(_ batch: [PageTrackUpdate], retries: [PageTrackUpdate: PageTrackUpdate]) {
+            let attempted = Set(batch)
+            pendingPageUpdates = pendingPageUpdates.compactMap { update in
+                // A replacement queued while the network call was suspended still needs to be sent.
+                attempted.contains(update) ? retries[update] : update
+            }
+        }
     }
     private var trackingState: TrackingState
     private var pageUpdateTask: Task<(), Never>?
@@ -678,39 +686,48 @@ extension TrackerManager {
         }
 
         pageUpdateTask = Task {
-            var stillPending: [PageTrackUpdate] = []
+            var deferredRetries: Set<PageTrackUpdate> = []
             var successes = 0
 
-            for var update in trackingState.pendingPageUpdates {
-                guard let tracker = TrackerManager.getTracker(id: update.trackerId) as? PageTracker else {
-                    continue // tracker no longer exists, remove the update
-                }
-                do {
-                    try await tracker.setProgress(
-                        trackId: update.trackId,
-                        chapterId: update.chapterId,
-                        progress: update.progress
-                    )
-                    if update.failCount > 0 {
-                        successes += 1
+            while true {
+                let batch = trackingState.pendingPageUpdates.filter { !deferredRetries.contains($0) }
+                guard !batch.isEmpty else { break }
+                var retries: [PageTrackUpdate: PageTrackUpdate] = [:]
+
+                for update in batch {
+                    guard let tracker = TrackerManager.getTracker(id: update.trackerId) as? PageTracker else {
+                        continue // tracker no longer exists, remove the update
                     }
-                } catch {
-                    LogManager.logger.error("Failed to set tracker progress (\(tracker.id)): \(error)")
-                    update.failCount += 1
-                    if update.failCount >= 3 {
-                        LogManager.logger.warn("Removing failed page update after 3 attempts: \(update)")
-                        continue // remove update after three failed attempts (initial + two retries)
+                    do {
+                        try await tracker.setProgress(
+                            trackId: update.trackId,
+                            chapterId: update.chapterId,
+                            progress: update.progress
+                        )
+                        if update.failCount > 0 {
+                            successes += 1
+                        }
+                    } catch {
+                        LogManager.logger.error("Failed to set tracker progress (\(tracker.id)): \(error)")
+                        var retry = update
+                        retry.failCount += 1
+                        if retry.failCount >= 3 {
+                            LogManager.logger.warn("Removing failed page update after 3 attempts: \(retry)")
+                        } else {
+                            retries[update] = retry
+                        }
                     }
-                    stillPending.append(update)
                 }
+
+                trackingState.finishBatch(batch, retries: retries)
+                deferredRetries.formUnion(retries.values)
+                savePageTrackingState()
             }
 
             if successes > 0 {
                 LogManager.logger.info("Processed \(successes) previously failed page tracker update\(successes > 1 ? "s" : "")")
             }
 
-            trackingState.pendingPageUpdates = stillPending
-            savePageTrackingState()
             pageUpdateTask = nil
         }
     }
