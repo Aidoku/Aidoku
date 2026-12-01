@@ -130,15 +130,22 @@ actor KomgaSourceRunner: Runner {
             "booksCount", // books count
             "random" // random
         ][sort.value]
-        let res: KomgaPageResponse<[KomgaSeries]> = try await helper.request(
-            path: "api/v1/series/list?page=\(page - 1)&size=20&sort=\(sortOption)%2C\(sort.ascending ? "asc" : "desc")",
-            method: .POST,
-            body: .init(
-                condition: .allOf([.deleted(false)] + conditions),
-                fullTextSearch: (query?.isEmpty ?? true) ? nil : query
-            ),
-            lastWorkingMirror: &lastWorkingMirrorCopy
+        func search(body: KomgaSearchBody) async throws -> KomgaPageResponse<[KomgaSeries]> {
+            try await helper.request(
+                path: "api/v1/series/list?page=\(page - 1)&size=20&sort=\(sortOption)%2C\(sort.ascending ? "asc" : "desc")",
+                method: .POST,
+                body: body,
+                lastWorkingMirror: &lastWorkingMirrorCopy
+            )
+        }
+        let body = KomgaSearchBody(
+            condition: .allOf([.deleted(false)] + conditions),
+            fullTextSearch: (query?.isEmpty ?? true) ? nil : query
         )
+        var res = try await search(body: body)
+        if res.totalPages == 0, let literalBody = body.literalTitleFallback {
+            res = try await search(body: literalBody)
+        }
         let baseUrl = if let lastWorkingMirrorCopy {
             lastWorkingMirrorCopy
         } else {
