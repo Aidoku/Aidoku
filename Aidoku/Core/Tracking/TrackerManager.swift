@@ -76,103 +76,13 @@ actor TrackerManager {
                 let state = try? await tracker.getState(trackId: item.id)
             else { continue }
 
-            // Check if we need to update based on chapter display mode
-            var shouldUpdate = false
-            if displayMode == .chapter {
-                // Chapter mode: check chapter progress, or volume progress if no chapter
-                let hasChapterProgress = chapterNum != nil && (state.lastReadChapter ?? 0) < chapterNum!
-                let hasVolumeProgress = volumeNum != nil && (state.lastReadChapter ?? 0) < Float(volumeNum!)
-                shouldUpdate = hasChapterProgress || hasVolumeProgress
-            } else if displayMode == .volume {
-                // Volume mode: check volume progress, or chapter progress if no volume
-                let hasChapterProgress = chapterNum != nil && (state.lastReadVolume ?? 0) < Int(floor(chapterNum!))
-                let hasVolumeProgress = volumeNum != nil && (state.lastReadVolume ?? 0) < volumeNum!
-                shouldUpdate = hasChapterProgress || hasVolumeProgress
-            } else {
-                // Default mode: check both chapter and volume progress
-                let hasChapterProgress = chapterNum != nil && (state.lastReadChapter ?? 0) < chapterNum!
-                let hasVolumeProgress = volumeNum != nil && (state.lastReadVolume ?? 0) < volumeNum!
-                shouldUpdate = hasChapterProgress || hasVolumeProgress
-            }
-            guard shouldUpdate else { continue }
-
-            var update = TrackUpdate()
-
-            // update last read chapter and volume based on mode
-            if displayMode == .chapter {
-                // chapter mode: only update chapter, don't update volume
-                if let chapterNum, chapterNum > 0 {
-                    let newChapterNumber = Self.applyChapterOffset(
-                        to: chapterNum,
-                        offset: item.chapterOffset,
-                        maxChapters: state.totalChapters
-                    )
-                    if state.lastReadChapter ?? 0 < newChapterNumber {
-                        update.lastReadChapter = newChapterNumber
-                    }
-                } else if let volumeNum {
-                    // no chapter metadata, use volume number as chapter
-                    let chapterFromVolume = Self.applyChapterOffset(
-                        to: Float(volumeNum),
-                        offset: item.chapterOffset,
-                        maxChapters: state.totalChapters
-                    )
-                    if chapterFromVolume > state.lastReadChapter ?? 0 {
-                        update.lastReadChapter = chapterFromVolume
-                    }
-                }
-            } else if displayMode == .volume {
-                // volume mode: only update volume, don't update chapter
-                if let volumeNum, volumeNum > 0 && state.lastReadVolume ?? 0 < volumeNum {
-                    update.lastReadVolume = volumeNum
-                } else if let chapterNum {
-                    // no volume metadata, use chapter number as volume
-                    let volumeFromChapter = Int(floor(chapterNum))
-                    if volumeFromChapter > state.lastReadVolume ?? 0 {
-                        update.lastReadVolume = volumeFromChapter
-                    }
-                }
-            } else {
-                // default mode: update both chapter and volume if available
-                if let chapterNum, chapterNum > 0 {
-                    let newChapterNumber = Self.applyChapterOffset(
-                        to: chapterNum,
-                        offset: item.chapterOffset,
-                        maxChapters: state.totalChapters
-                    )
-                    if state.lastReadChapter ?? 0 < newChapterNumber {
-                        update.lastReadChapter = newChapterNumber
-                    }
-                }
-                if let volumeNum, volumeNum > 0 && state.lastReadVolume ?? 0 < volumeNum {
-                    update.lastReadVolume = volumeNum
-                }
-            }
-
-            // update reading state
-            let readLastChapter = if
-                chapterNum != nil,
-                let totalChapters = state.totalChapters,
-                let lastReadChapter = state.lastReadChapter
-            {
-                totalChapters == Int(floor(lastReadChapter))
-            } else if (chapterNum == nil || displayMode == .volume) && update.lastReadVolume != nil {
-                update.lastReadVolume == state.totalVolumes
-            } else {
-                false
-            }
-            if readLastChapter {
-                if state.finishReadDate == nil {
-                    update.finishReadDate = Date()
-                }
-                update.status = .completed
-            } else if state.status != .reading && state.status != .rereading {
-                // if there's no start date, and the status is planning or null, set it to current date
-                if state.startReadDate == nil && state.status == nil || state.status == .planning {
-                    update.startReadDate = Date()
-                }
-                update.status = state.status == .completed ? .rereading : .reading
-            }
+            guard let update = Self.readProgressUpdate(
+                chapter: chapterNum,
+                volume: volumeNum,
+                displayMode: displayMode,
+                chapterOffset: item.chapterOffset,
+                state: state
+            ) else { continue }
 
             do {
                 try await tracker.update(trackId: item.id, update: update)
@@ -534,6 +444,63 @@ actor TrackerManager {
 }
 
 extension TrackerManager {
+    static func readProgressUpdate(
+        chapter: Float?,
+        volume: Int?,
+        displayMode: ChapterTitleDisplayMode,
+        chapterOffset: Int,
+        state: TrackState
+    ) -> TrackUpdate? {
+        let chapterNumber: Float?
+        let volumeNumber: Int?
+        switch displayMode {
+            case .chapter:
+                chapterNumber = (chapter ?? 0) > 0 ? chapter : volume.map(Float.init)
+                volumeNumber = nil
+            case .volume:
+                chapterNumber = nil
+                volumeNumber = (volume ?? 0) > 0 ? volume : chapter.map { Int(floor($0)) }
+            case .default:
+                chapterNumber = chapter
+                volumeNumber = volume
+        }
+
+        var update = TrackUpdate()
+        if let chapterNumber, chapterNumber > 0 {
+            let adjusted = applyChapterOffset(to: chapterNumber, offset: chapterOffset, maxChapters: state.totalChapters)
+            if adjusted > (state.lastReadChapter ?? 0) {
+                update.lastReadChapter = adjusted
+            }
+        }
+        if let volumeNumber, volumeNumber > (state.lastReadVolume ?? 0) {
+            update.lastReadVolume = volumeNumber
+        }
+        guard update.lastReadChapter != nil || update.lastReadVolume != nil else { return nil }
+
+        let completed: Bool
+        if let chapterNumber, chapterNumber > 0 {
+            if let total = state.totalChapters, total > 0 {
+                completed = (update.lastReadChapter ?? state.lastReadChapter ?? 0) >= Float(total)
+            } else {
+                completed = false
+            }
+        } else {
+            completed = update.lastReadVolume != nil && update.lastReadVolume == state.totalVolumes
+        }
+        if completed {
+            update.status = .completed
+            if state.finishReadDate == nil {
+                update.finishReadDate = Date()
+            }
+        } else if state.status != .reading && state.status != .rereading {
+            if state.startReadDate == nil && (state.status == nil || state.status == .planning) {
+                update.startReadDate = Date()
+            }
+            update.status = state.status == .completed ? .rereading : .reading
+        }
+        return update
+    }
+
     static func applyChapterOffset(to chapter: Float, offset: Int, maxChapters: Int?) -> Float {
         var adjusted = chapter + Float(offset)
         adjusted = max(0, adjusted)
