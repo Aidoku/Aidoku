@@ -855,6 +855,7 @@
 "BOTH" = "Both";
 "%@_TRACKER_LOGIN_NEEDED" = "%@ Login Needed";
 "%@_TRACKER_LOGIN_NEEDED_TEXT" = "Your %@ token has expired, so the associated tracker will stop working until you re-login in settings.";
+"BACKUP_SAVE_ERROR" = "Unable to Save Backup";
 "BACKUP_ERROR" = "Backup Restore Error";
 "BACKUP_ERROR_TEXT" = "An error was encountering while restoring: %@. The backup may be invalid.";
 "READER_ORIENTATION" = "Orientation";

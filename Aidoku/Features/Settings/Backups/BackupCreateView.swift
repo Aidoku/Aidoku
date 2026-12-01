@@ -9,6 +9,9 @@ import SwiftUI
 
 struct BackupCreateView: View {
     @State private var name = ""
+    @State private var isSaving = false
+    @State private var saveError = ""
+    @State private var showSaveError = false
     @State private var libraryEntries = true
     @State private var chapters = true
     @State private var tracking = true
@@ -53,6 +56,7 @@ struct BackupCreateView: View {
                     Text(NSLocalizedString("SETTINGS"))
                 }
             }
+            .disabled(isSaving)
             .navigationTitle(NSLocalizedString("CREATE_BACKUP"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -60,31 +64,53 @@ struct BackupCreateView: View {
                     CloseButton {
                         dismiss()
                     }
+                    .disabled(isSaving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    DoneButton {
-                        Task {
-                            await BackupManager.shared.saveNewBackup(
-                                name: name,
-                                options: .init(
-                                    libraryEntries: libraryEntries,
-                                    history: history,
-                                    chapters: chapters,
-                                    tracking: tracking,
-                                    readingSessions: readingSessions,
-                                    vocabulary: vocabulary,
-                                    updates: updates,
-                                    categories: categories,
-                                    settings: settings,
-                                    sourceLists: sourceLists,
-                                    sensitiveSettings: sensitiveSettings
-                                )
-                            )
+                    if isSaving {
+                        ProgressView()
+                    } else {
+                        DoneButton {
+                            Task { await saveBackup() }
                         }
-                        dismiss()
                     }
                 }
             }
+            .interactiveDismissDisabled(isSaving)
+            .alert(NSLocalizedString("BACKUP_SAVE_ERROR"), isPresented: $showSaveError) {
+                Button(NSLocalizedString("OK"), role: .cancel) {}
+            } message: {
+                Text(saveError)
+            }
+        }
+    }
+
+    private func saveBackup() async {
+        guard !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
+
+        do {
+            try await BackupManager.shared.saveNewBackup(
+                name: name,
+                options: .init(
+                    libraryEntries: libraryEntries,
+                    history: history,
+                    chapters: chapters,
+                    tracking: tracking,
+                    readingSessions: readingSessions,
+                    vocabulary: vocabulary,
+                    updates: updates,
+                    categories: categories,
+                    settings: settings,
+                    sourceLists: sourceLists,
+                    sensitiveSettings: sensitiveSettings
+                )
+            )
+            dismiss()
+        } catch {
+            saveError = error.localizedDescription
+            showSaveError = true
         }
     }
 }
