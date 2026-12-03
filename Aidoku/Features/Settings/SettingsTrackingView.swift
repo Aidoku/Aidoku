@@ -16,6 +16,7 @@ struct SettingsTrackingView: View {
     @State private var komgaSources: [AidokuRunner.Source] = []
     @State private var kavitaSources: [AidokuRunner.Source] = []
     @State private var suwayomiSources: [AidokuRunner.Source] = []
+    @State private var sumidokuSources: [AidokuRunner.Source] = []
     @State private var enhancedTrackingStates: [String: Bool] = [:]
 
     @State private var loadedData = false
@@ -112,12 +113,13 @@ struct SettingsTrackingView: View {
                 }
             }
 
-            if !komgaSources.isEmpty || !kavitaSources.isEmpty || !suwayomiSources.isEmpty {
+            if !komgaSources.isEmpty || !kavitaSources.isEmpty || !suwayomiSources.isEmpty || !sumidokuSources.isEmpty {
                 Section {
                     let items: [(tracker: Tracker, sources: [AidokuRunner.Source])] = [
                         (TrackerManager.komga, komgaSources),
                         (TrackerManager.kavita, kavitaSources),
-                        (TrackerManager.suwayomi, suwayomiSources)
+                        (TrackerManager.suwayomi, suwayomiSources),
+                        (TrackerManager.sumidoku, sumidokuSources)
                     ]
                     ForEach(items, id: \.tracker.id) { tracker, sources in
                         if !sources.isEmpty {
@@ -232,6 +234,7 @@ extension SettingsTrackingView {
         var komgaSources: [AidokuRunner.Source] = []
         var kavitaSources: [AidokuRunner.Source] = []
         var suwayomiSources: [AidokuRunner.Source] = []
+        var sumidokuSources: [AidokuRunner.Source] = []
         let allSources = await SourceManager.shared.getLoadedSources()
         for source in allSources {
             if source.key.hasPrefix(KomgaSourceRunner.sourceKeyPrefix) {
@@ -240,19 +243,23 @@ extension SettingsTrackingView {
                 kavitaSources.append(source)
             } else if source.key.hasPrefix(SuwayomiSourceRunner.sourceKeyPrefix) {
                 suwayomiSources.append(source)
+            } else if source.key.hasPrefix(SumidokuSourceRunner.sourceKeyPrefix) {
+                sumidokuSources.append(source)
             }
         }
         var enhancedTrackingStates: [String: Bool] = [:]
-        for source in (komgaSources + kavitaSources + suwayomiSources) {
+        for source in (komgaSources + kavitaSources + suwayomiSources + sumidokuSources) {
             let trackingDisabled = UserDefaults.standard.bool(forKey: "\(source.key).disableTracking")
             enhancedTrackingStates[source.key] = !trackingDisabled
         }
         komgaSources.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         kavitaSources.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         suwayomiSources.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        sumidokuSources.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
         self.komgaSources = komgaSources
         self.kavitaSources = kavitaSources
         self.suwayomiSources = suwayomiSources
+        self.sumidokuSources = sumidokuSources
         self.enhancedTrackingStates = enhancedTrackingStates
     }
 
@@ -264,6 +271,10 @@ extension SettingsTrackingView {
                 tracker = TrackerManager.komga
             } else if sourceKey.hasPrefix(KavitaSourceRunner.sourceKeyPrefix) {
                 tracker = TrackerManager.kavita
+            } else if sourceKey.hasPrefix(SuwayomiSourceRunner.sourceKeyPrefix) {
+                tracker = TrackerManager.suwayomi
+            } else if sourceKey.hasPrefix(SumidokuSourceRunner.sourceKeyPrefix) {
+                tracker = TrackerManager.sumidoku
             } else {
                 return
             }

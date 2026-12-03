@@ -24,6 +24,7 @@ struct AddSourceView: View {
     @State private var showKomgaSetup = false
     @State private var showKavitaSetup = false
     @State private var showSuwayomiSetup = false
+    @State private var showSumidokuSetup = false
     @State private var showImportFailAlert = false
 
     @State private var searchFocused: Bool? = false
@@ -299,6 +300,22 @@ struct AddSourceView: View {
                 }
             )
             .background(NavigationLink("", destination: SuwayomiSetupView(), isActive: $showSuwayomiSetup).hidden())
+
+            ExternalSourceTableCell(
+                source: .init(
+                    sourceId: "sumidoku",
+                    name: NSLocalizedString("SUMIDOKU"),
+                    languages: ["multi"],
+                    version: 1,
+                    contentRating: .safe
+                ),
+                subtitle: NSLocalizedString("SUMIDOKU_TAGLINE"),
+                onGet: {
+                    showSumidokuSetup = true
+                    return true
+                }
+            )
+            .background(NavigationLink("", destination: SumidokuSetupView(), isActive: $showSumidokuSetup).hidden())
         }
     }
 
