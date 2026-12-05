@@ -68,6 +68,8 @@ class ReaderWebtoonViewController: ZoomableCollectionViewController {
     private(set) var isAutoScrolling = false {
         didSet {
             guard isAutoScrolling != oldValue else { return }
+            // keep the screen awake while auto scrolling, since the user isn't touching it
+            UIApplication.shared.isIdleTimerDisabled = isAutoScrolling
             onAutoScrollStateChange?(isAutoScrolling)
         }
     }
