@@ -139,6 +139,12 @@ actor KavitaSourceRunner: Runner {
     func getSearchMangaList(query: String?, page: Int, filters: [AidokuRunner.FilterValue]) async throws -> AidokuRunner.MangaPageResult {
         var baseUrl = try helper.getConfiguredServer()
         let apiKey = helper.getApiKey()
+        // a tapped tag arrives by name, and resolving it to an id needs the genre and tag lists,
+        // which are only fetched when the filters are shown
+        let searchesTag = filters.contains { if case .select(id: "genre", _) = $0 { true } else { false } }
+        if searchesTag && storedGenres.isEmpty && storedTags.isEmpty {
+            _ = try await getSearchFilters()
+        }
         let filter = try await helper.getSearchFilter(
             query: query,
             filters: filters,
