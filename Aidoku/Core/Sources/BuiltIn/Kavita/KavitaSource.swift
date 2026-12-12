@@ -330,8 +330,8 @@ actor KavitaSourceRunner: Runner {
 
             var path: String {
                 switch self {
-                    case .libraries: "/api/library/libraries"
-                    default: "/api/metadata/\(self.rawValue)"
+                    case .libraries: "api/library/libraries"
+                    default: "api/metadata/\(self.rawValue)"
                 }
             }
         }
