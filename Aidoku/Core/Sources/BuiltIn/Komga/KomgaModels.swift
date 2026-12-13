@@ -40,6 +40,21 @@ enum KomgaReadStatus: String {
 struct KomgaSearchBody: Encodable {
     var condition: KomgaSearchCondition?
     var fullTextSearch: String?
+
+    // Komga returns an empty page when Lucene cannot parse a title as a query.
+    var literalTitleFallback: Self? {
+        guard let fullTextSearch else { return nil }
+        let reserved = #"+-!(){}[]^"~*?:\/&|"#
+        var literal = ""
+        for scalar in fullTextSearch.unicodeScalars {
+            if reserved.unicodeScalars.contains(scalar) {
+                literal.append("\\")
+            }
+            literal.unicodeScalars.append(scalar)
+        }
+        guard literal != fullTextSearch else { return nil }
+        return Self(condition: condition, fullTextSearch: literal)
+    }
 }
 
 // https://github.com/gotson/komga/blob/master/komga/src/main/kotlin/org/gotson/komga/domain/model/SearchCondition.kt
