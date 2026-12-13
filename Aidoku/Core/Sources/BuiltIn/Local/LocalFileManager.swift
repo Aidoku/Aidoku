@@ -85,7 +85,7 @@ extension LocalFileManager {
 
         // extract the first three images for preview
         let previewImages = pageEntries
-            .filter { LocalFileManager.allowedImageExtensions.contains($0.path.lowercased()) }
+            .filter { LocalFileManager.allowedImageExtensions.contains($0.path.pathExtension().lowercased()) }
             .prefix(3)
             .compactMap { entry -> PlatformImage? in
                 var imageData = Data()
@@ -371,7 +371,7 @@ extension LocalFileManager {
             }
         } else if mangaId == nil {
             // copy first page image to use as cover image
-            let firstImageEntry = pageEntries.first(where: { LocalFileManager.allowedImageExtensions.contains($0.path.lowercased()) })
+            let firstImageEntry = pageEntries.first(where: { LocalFileManager.allowedImageExtensions.contains($0.path.pathExtension().lowercased()) })
             if let firstImageEntry {
                 let coverExt = (firstImageEntry.path as NSString).pathExtension
                 let coverFileName = "cover.\(coverExt)"
