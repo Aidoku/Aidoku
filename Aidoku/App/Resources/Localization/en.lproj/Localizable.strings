@@ -660,6 +660,19 @@
 "RECOMMENDED_DICTIONARIES" = "Recommended Dictionaries";
 "RECOMMENDED_DICTIONARIES_NOTE" = "The Dictionaries below are all Japanese-English language. For other languages, you can check the list of Wiktionary dictionaries.";
 
+// Page Translation
+"PAGE_TRANSLATION" = "Page Translation";
+"PAGE_TRANSLATION_SETTINGS_TEXT" = "Translate the text of comic pages into your language while reading. Everything runs on this device with Apple Intelligence or Apple Translate.";
+"TRANSLATE_PAGES" = "Translate Pages";
+"TRANSLATION_LANGUAGE" = "Translate Into";
+"TRANSLATION_LANGUAGE_TEXT" = "Pages already in this language aren't translated. Only languages that Apple Translate supports can be translated.";
+"APP_LANGUAGE" = "App Language";
+"TRANSLATE_WHOLE_CHAPTER" = "Translate Whole Chapter";
+"TRANSLATE_WHOLE_CHAPTER_TEXT" = "Translate the pages of the chapter in order while reading, so they're ready when you turn to them.";
+"TRANSLATING_CHAPTER" = "Translating chapter: %1$ld of %2$ld pages";
+"SHOW_ORIGINAL" = "Show Original";
+"SHOW_TRANSLATION" = "Show Translation";
+
 // Backups
 "BACKUPS" = "Backups";
 "BACKUP_NAME" = "Backup Name";
