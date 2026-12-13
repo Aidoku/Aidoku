@@ -54,8 +54,8 @@ extension PageTranslator {
         var fontSize: CGFloat
     }
 
-    static let dialogueFont = "ChalkboardSE-Bold"
-    static let shoutFont = "Futura-CondensedExtraBold"
+    nonisolated static let dialogueFont = "ChalkboardSE-Bold"
+    nonisolated static let shoutFont = "Futura-CondensedExtraBold"
 
     /// Picks the font for a kind of lettering: Chalkboard SE for dialogue, Futura Condensed for shouts, and for narration
     /// (and scripts the comic fonts don't have) the system font variant whose rendering of the longest line looks most like the original lettering

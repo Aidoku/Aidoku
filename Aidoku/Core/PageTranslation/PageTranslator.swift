@@ -135,7 +135,7 @@ final class PageTranslator {
         }
         guard
             image.imageOrientation == .up,
-            let cgImage = image.cgImage,
+            image.cgImage != nil,
             context.sourceCode != context.targetCode,
             !untranslatedPages.contains(key)
         else { return nil }
@@ -185,6 +185,7 @@ final class PageTranslator {
         guard let translations = await translateTexts(texts, context: context), translations.count == blocks.count else { return nil }
 
         let locale = Locale(identifier: context.target.maximalIdentifier)
+        // erasing and drawing go through every pixel, which mustn't block the main actor
         let rendered = await Task.detached(priority: .userInitiated) {
             Self.render(cgImage, blocks: blocks, sourceTexts: texts, translations: translations, locale: locale)
         }.value
@@ -212,12 +213,16 @@ final class PageTranslator {
         else { return }
         aheadTask = Task {
             for (index, page) in pages.enumerated() {
+                // a stopped task doesn't show its progress anymore, it may have been replaced by one for another chapter
+                guard !Task.isCancelled else { return }
                 progress = (index, pages.count)
                 guard let image = await Self.loadImage(of: page, source: source, pageStore: pageStore) else { continue }
                 guard !Task.isCancelled else { return }
                 _ = await translate(image, page: page)
             }
-            progress = nil
+            if !Task.isCancelled {
+                progress = nil
+            }
         }
     }
 
