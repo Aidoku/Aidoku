@@ -433,7 +433,8 @@ extension PageTranslator {
 }
 
 extension UIImage {
-    private static var pageTranslationOriginalKey: UInt8 = 0
+    // only its address is used, as the key of the associated object; it's never read or written
+    nonisolated(unsafe) private static var pageTranslationOriginalKey: UInt8 = 0
 
     /// The original of a translated page image, attached to it for showing it again.
     var pageTranslationOriginal: UIImage? {

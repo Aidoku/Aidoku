@@ -557,9 +557,12 @@ extension ReaderWebtoonPageNode {
 
         if let image {
             progressNode.isHidden = true
-            imageNode.image = image
-            if #available(iOS 18.0, *), AppSettings.reader.translatePages.get() {
-                translateDisplayedImage(image)
+            // this runs again when the page becomes visible, which keeps the version of the image that's shown (its translation)
+            if imageNode.image !== image && imageNode.image?.pageTranslationOriginal !== image {
+                imageNode.image = image
+                if #available(iOS 18.0, *), AppSettings.reader.translatePages.get() {
+                    translateDisplayedImage(image)
+                }
             }
 
             Task { @MainActor in

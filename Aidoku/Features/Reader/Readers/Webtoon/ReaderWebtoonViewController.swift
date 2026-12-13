@@ -512,7 +512,11 @@ extension ReaderWebtoonViewController: UIContextMenuInteractionDelegate {
             if
                 #available(iOS 18.0, *),
                 AppSettings.reader.translatePages.get(),
-                let menu = PageTranslator.shared.contextMenu(page: node.page, image: image, setImage: node.showPageImageVersion)
+                let menu = PageTranslator.shared.contextMenu(page: node.page, image: image, setImage: { [weak node] version in
+                    // not if the page was reloaded or scrolled away while it was translated
+                    guard let node, node.imageNode.image === image else { return }
+                    node.showPageImageVersion(version)
+                })
             {
                 children.append(menu)
             }

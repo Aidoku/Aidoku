@@ -1366,7 +1366,11 @@ extension ReaderPagedViewController: UIContextMenuInteractionDelegate {
                 let pageController = self.pageViewControllers.first(where: { $0.pageView?.imageView == pageView }),
                 let page = pageController.page,
                 let readerPageView = pageController.pageView,
-                let menu = PageTranslator.shared.contextMenu(page: page, image: image, setImage: readerPageView.showPageImageVersion)
+                let menu = PageTranslator.shared.contextMenu(page: page, image: image, setImage: { [weak readerPageView] version in
+                    // not if the page was reloaded while it was translated
+                    guard let readerPageView, readerPageView.imageView.image === image else { return }
+                    readerPageView.showPageImageVersion(version)
+                })
             {
                 children.append(menu)
             }

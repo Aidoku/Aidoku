@@ -20,7 +20,11 @@ struct PageTranslationSessionView: View {
                 await PageTranslator.shared.serve(session)
             }
             .onDisappear {
-                PageTranslator.shared.stopTranslatingAhead()
+                // not when it's replaced for another chapter's language, which may already be translated ahead
+                let translator = PageTranslator.shared
+                if translator.source == source, translator.target == target {
+                    translator.stopTranslatingAhead()
+                }
             }
     }
 }

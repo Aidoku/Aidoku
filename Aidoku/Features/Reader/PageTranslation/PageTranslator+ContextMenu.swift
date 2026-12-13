@@ -11,8 +11,7 @@ import UIKit
 extension PageTranslator {
     /// Context menu action for a shown page to show its original or its translation. `setImage` shows another image of the page.
     func contextMenu(page: Page, image: UIImage, setImage: @escaping @MainActor (UIImage) -> Void) -> UIMenu? {
-        // split pages are cut from the translated page
-        guard page.image == nil, context.sourceCode != context.targetCode else { return nil }
+        guard context.sourceCode != context.targetCode else { return nil }
         let action = if let original = image.pageTranslationOriginal {
             UIAction(title: NSLocalizedString("SHOW_ORIGINAL"), image: UIImage(systemName: "eye")) { _ in
                 setImage(original)

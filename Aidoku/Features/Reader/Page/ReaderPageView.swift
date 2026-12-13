@@ -489,8 +489,8 @@ extension ReaderPageView {
     @available(iOS 18.0, *)
     private func translatePageImage() {
         translationTask?.cancel()
-        // split pages are cut from the already translated page
-        guard let image = imageView.image, let page = currentPage, page.image == nil else { return }
+        // also the halves of a split wide page, which are cut from the original right away
+        guard let image = imageView.image, let page = currentPage else { return }
         translationTask = Task { [weak self] in
             guard
                 let translated = await PageTranslator.shared.translate(image, page: page),
