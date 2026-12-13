@@ -37,7 +37,7 @@ class ReaderPagedViewModel {
             preloadedChapter = nil
         } else {
             if !pages.isEmpty {
-                preloadedChapter = chapter
+                preloadedChapter = self.chapter
                 preloadedPages = pages
             }
             self.chapter = chapter
