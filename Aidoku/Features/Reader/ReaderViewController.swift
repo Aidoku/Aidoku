@@ -614,7 +614,37 @@ extension ReaderViewController {
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: NSLocalizedString("OK"), style: .cancel))
+        // e.g. a captcha the source asks to verify in its settings, which can be done right here
+        for (setting, login) in webLoginSettings(source?.staticSettings ?? []) {
+            alert.addAction(UIAlertAction(title: setting.title, style: .default) { [weak self] _ in
+                self?.showWebLogin(setting: setting, login: login)
+            })
+        }
         present(alert, animated: true)
+    }
+
+    private func webLoginSettings(_ settings: [Setting]) -> [(setting: Setting, login: LoginSetting)] {
+        settings.flatMap { setting -> [(setting: Setting, login: LoginSetting)] in
+            switch setting.value {
+                case let .login(login) where login.method == .web: [(setting, login)]
+                case let .group(group): webLoginSettings(group.items)
+                case let .page(page): webLoginSettings(page.items)
+                default: []
+            }
+        }
+    }
+
+    /// Shows the web view of a source's login setting, and loads the chapter again once it's closed.
+    private func showWebLogin(setting: Setting, login: LoginSetting) {
+        guard let source else { return }
+        let view = SourceWebLoginView(source: source, setting: setting, login: login, key: "\(source.id).\(setting.key)") { [weak self] in
+            // also called when the source accepts the login
+            guard let self, let presented = self.presentedViewController, !presented.isBeingDismissed else { return }
+            self.dismiss(animated: true)
+            self.activityIndicator.startAnimating()
+            self.loadCurrentChapter()
+        }
+        present(UIHostingController(rootView: view), animated: true)
     }
 
     @objc func openReaderSettings() {
