@@ -186,6 +186,8 @@ class MangaGridCell: UICollectionViewCell {
             imageTask?.cancel()
             imageTask = nil
             Task {
+                // the cell may have been reused meanwhile
+                guard self.imageUrl == imageUrl else { return }
                 await loadImage(url: imageUrl)
             }
         }
