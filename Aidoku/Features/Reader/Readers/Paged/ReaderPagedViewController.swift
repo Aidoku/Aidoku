@@ -210,7 +210,7 @@ class ReaderPagedViewController: BaseObservingViewController {
 extension ReaderPagedViewController {
     func loadPageControllers(chapter: AidokuRunner.Chapter) {
         // if transitioning from an adjacent chapter, keep the existing pages
-        // (only possible if both chapters have pages, displayPageCount is still the old chapter's)
+        // (only if both the old and new chapter have pages, displayPageCount isn't updated yet)
         let canReusePages = !viewModel.pages.isEmpty && displayPageCount > 0
         var firstPageController: ReaderPageViewController?
         var lastPageController: ReaderPageViewController?
