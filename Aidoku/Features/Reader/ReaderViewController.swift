@@ -1098,7 +1098,7 @@ extension ReaderViewController: @MainActor ReaderHoldingDelegate {
         let isPrePaginationPlaceholder = totalPages == 1
             && self.pages.first?.isTextPage == true
             && !(reader is ReaderPagedTextViewController && (reader as? ReaderPagedTextViewController)?.hasPaginated == true)
-        if pages.upperBound >= totalPages && !isPrePaginationPlaceholder {
+        if totalPages > 0 && pages.upperBound >= totalPages && !isPrePaginationPlaceholder {
             setCompleted()
         }
     }
