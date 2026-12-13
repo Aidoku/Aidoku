@@ -194,7 +194,13 @@ class ReaderWebtoonViewController: ZoomableCollectionViewController {
             case .bottom: additional = collectionNode.bounds.height
         }
         let currentPoint = CGPoint(x: collectionNode.contentOffset.x, y: collectionNode.contentOffset.y + additional)
-        return collectionNode.indexPathForItem(at: currentPoint)
+        if let indexPath = collectionNode.indexPathForItem(at: currentPoint) {
+            return indexPath
+        }
+        // the point is in the gap between two pages, so use the page above it
+        guard let layout = collectionNode.collectionViewLayout as? VerticalContentOffsetPreservingLayout else { return nil }
+        let gap = layout.spacing * layout.getScale()
+        return collectionNode.indexPathForItem(at: CGPoint(x: currentPoint.x, y: currentPoint.y - gap))
     }
 
     func getCurrentPage() -> Int {
