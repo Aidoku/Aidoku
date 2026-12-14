@@ -637,9 +637,16 @@ extension ReaderViewController {
     /// Shows the web view of a source's login setting, and loads the chapter again once it's closed.
     private func showWebLogin(setting: Setting, login: LoginSetting) {
         guard let source else { return }
+        weak var loginController: UIViewController?
         let view = SourceWebLoginView(source: source, setting: setting, login: login, key: "\(source.id).\(setting.key)") { [weak self] in
-            // also called when the source accepts the login
-            guard let self, let presented = self.presentedViewController, !presented.isBeingDismissed else { return }
+            // also called when the source accepts the login, which can happen more than once,
+            // so only handle it while the login is still shown (and not e.g. a new error alert)
+            guard
+                let self,
+                let loginController,
+                self.presentedViewController === loginController,
+                !loginController.isBeingDismissed
+            else { return }
             self.dismiss(animated: true)
             self.activityIndicator.startAnimating()
             Task {
@@ -656,7 +663,9 @@ extension ReaderViewController {
                 self.loadCurrentChapter()
             }
         }
-        present(UIHostingController(rootView: view), animated: true)
+        let controller = UIHostingController(rootView: view)
+        loginController = controller
+        present(controller, animated: true)
     }
 
     @objc func openReaderSettings() {
