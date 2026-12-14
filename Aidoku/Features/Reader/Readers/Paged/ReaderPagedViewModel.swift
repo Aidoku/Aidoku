@@ -51,7 +51,10 @@ class ReaderPagedViewModel {
         preloadedChapter = nil
         let pages = await getPages(chapter: chapter)
         preloadedPages = pages
-        preloadedChapter = chapter
+        // pages that failed to load are fetched again next time, e.g. after the source's captcha was solved
+        if !pages.isEmpty {
+            preloadedChapter = chapter
+        }
         return pages
     }
 
