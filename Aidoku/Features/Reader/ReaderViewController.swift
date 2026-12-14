@@ -642,7 +642,19 @@ extension ReaderViewController {
             guard let self, let presented = self.presentedViewController, !presented.isBeingDismissed else { return }
             self.dismiss(animated: true)
             self.activityIndicator.startAnimating()
-            self.loadCurrentChapter()
+            Task {
+                // tell the source about the login first, like logging in from its settings does,
+                // otherwise it may keep using what it had before until the app is restarted
+                if let notification = setting.notification {
+                    do {
+                        try await source.handleNotification(notification: notification)
+                    } catch {
+                        LogManager.logger.error("Error handling setting notification for \(source.key): \(error)")
+                    }
+                    NotificationCenter.default.post(name: Notification.Name(notification), object: nil)
+                }
+                self.loadCurrentChapter()
+            }
         }
         present(UIHostingController(rootView: view), animated: true)
     }

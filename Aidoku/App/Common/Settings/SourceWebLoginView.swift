@@ -72,8 +72,8 @@ struct SourceWebLoginView: View {
                         do {
                             let success = try await source.handleWebLogin(key: setting.key, cookies: newValue)
                             if success {
-                                onDismiss()
                                 commit()
+                                onDismiss()
                             }
                         } catch {
                             LogManager.logger.error("Error handling web login for \(source.key): \(error)")
