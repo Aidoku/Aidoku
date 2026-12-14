@@ -38,6 +38,8 @@ final class PageTranslator {
     @ObservationIgnored private var chapterPageStore: ReaderTemporaryPageStore?
 
     private let cache = NSCache<NSString, UIImage>()
+    // what the cached pages are drawn from, kept for all pages since it's small, so evicted pages are only drawn again
+    @ObservationIgnored private var translatedTexts: [String: TranslatedText] = [:]
 
     // pages are translated one at a time, newest request first, so fast page flips don't pile up work
     @ObservationIgnored private var isTranslating = false
@@ -45,6 +47,12 @@ final class PageTranslator {
     @ObservationIgnored private var aheadTask: Task<Void, Never>?
     // pages whose lettering is already in the language to translate into, so they aren't recognized again
     @ObservationIgnored private var untranslatedPages: Set<String> = []
+
+    private struct TranslatedText {
+        let blocks: [PageTranslationLayout.Block]
+        let sourceTexts: [String]
+        let translations: [String]
+    }
 
     private struct Request {
         let id: Int
@@ -79,7 +87,7 @@ final class PageTranslator {
     }
 
     init() {
-        cache.totalCostLimit = 150 * 1024 * 1024
+        cache.totalCostLimit = 40 * 1024 * 1024
     }
 
     /// Sets the manga, language and reading mode of the chapter being read. Chapters without a language are taken as English.
@@ -90,10 +98,12 @@ final class PageTranslator {
         let isContinuous = readingMode == .webtoon || readingMode == .continuous
         if source != self.source || target != self.target || isRightToLeft != self.isRightToLeft || isContinuous != self.isContinuous {
             cache.removeAllObjects()
+            translatedTexts.removeAll()
             untranslatedPages.removeAll()
         }
         if manga != self.manga {
             chapterPages.removeAll()
+            translatedTexts.removeAll()
         }
         self.manga = manga
         self.source = source
@@ -117,7 +127,9 @@ final class PageTranslator {
         let source = page.imageURL
             ?? page.base64.map { String($0.hashValue) }
             ?? String(ObjectIdentifier(image).hashValue)
-        return "\(language.minimalIdentifier)|\(page.chapterId)|\(page.zipURL ?? "")|\(source)|\(image.size.width)x\(image.size.height)"
+        // in pixels, like the recognized text, since processed images can have another scale at the same size
+        let size = "\(image.size.width * image.scale)x\(image.size.height * image.scale)"
+        return "\(language.minimalIdentifier)|\(page.chapterId)|\(page.zipURL ?? "")|\(source)|\(size)"
     }
 
     /// Returns the translated page, or nil if it couldn't be translated (the original should be shown).
@@ -160,34 +172,44 @@ final class PageTranslator {
 
         // a page recognized without its neighbors isn't cached, so it's recognized again once they're known
         var isComplete = true
-        var neighbors = PageNeighbors()
-        if context.isContinuous {
-            if let found = await self.neighbors(of: page) {
-                neighbors = found
-            } else {
-                isComplete = false
+        let text: TranslatedText
+        if let translatedText = translatedTexts[key] {
+            text = translatedText
+        } else {
+            var neighbors = PageNeighbors()
+            if context.isContinuous {
+                if let found = await self.neighbors(of: page) {
+                    neighbors = found
+                } else {
+                    isComplete = false
+                }
+            }
+            let blocks = await Self.recognizeBlocks(
+                in: cgImage,
+                neighbors: neighbors,
+                language: context.source,
+                isRightToLeft: context.isRightToLeft
+            )
+            guard !blocks.isEmpty else { return nil }
+
+            let texts = blocks.map(\.sourceText)
+            // chapters without a language (or of sources with several) are taken as English, but may be in the language to translate into
+            guard !Self.isWritten(in: context.target, texts) else {
+                untranslatedPages.insert(key)
+                return nil
+            }
+            guard let translations = await translateTexts(texts, context: context), translations.count == blocks.count else { return nil }
+            text = TranslatedText(blocks: blocks, sourceTexts: texts, translations: translations)
+            // pages without a source are keyed by their image, whose address can be reused once it's released
+            if isComplete, context == self.context, page.imageURL != nil || page.base64 != nil {
+                translatedTexts[key] = text
             }
         }
-        let blocks = await Self.recognizeBlocks(
-            in: cgImage,
-            neighbors: neighbors,
-            language: context.source,
-            isRightToLeft: context.isRightToLeft
-        )
-        guard !blocks.isEmpty else { return nil }
-
-        let texts = blocks.map(\.sourceText)
-        // chapters without a language (or of sources with several) are taken as English, but may be in the language to translate into
-        guard !Self.isWritten(in: context.target, texts) else {
-            untranslatedPages.insert(key)
-            return nil
-        }
-        guard let translations = await translateTexts(texts, context: context), translations.count == blocks.count else { return nil }
 
         let locale = Locale(identifier: context.target.maximalIdentifier)
         // erasing and drawing go through every pixel, which mustn't block the main actor
         let rendered = await Task.detached(priority: .userInitiated) {
-            Self.render(cgImage, blocks: blocks, sourceTexts: texts, translations: translations, locale: locale)
+            Self.render(cgImage, blocks: text.blocks, sourceTexts: text.sourceTexts, translations: text.translations, locale: locale)
         }.value
         guard let rendered else { return nil }
         let result = UIImage(cgImage: rendered, scale: image.scale, orientation: .up)
@@ -428,6 +450,7 @@ extension PageTranslator {
         }
         pendingRequests.removeAll()
         cache.removeAllObjects()
+        translatedTexts.removeAll()
         recentTranslations.removeAll()
     }
 }
