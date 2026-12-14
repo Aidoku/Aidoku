@@ -28,6 +28,8 @@ class ReaderViewController: BaseObservingViewController {
 
     private var chapterList: [AidokuRunner.Chapter]
     private var chaptersToMark: [AidokuRunner.Chapter] = []
+    // chapters marked as read while the reader is open, so they aren't marked (and sent to trackers) again
+    private var markedChapterKeys: Set<String> = []
     private var chaptersToRemoveDownload: [AidokuRunner.Chapter] = [] {
         didSet {
             // ensure chapters queued for deletion are persistent, in case of app termination
@@ -1179,14 +1181,19 @@ extension ReaderViewController: @MainActor ReaderHoldingDelegate {
     func setCompleted() {
         guard !AppSettings.general.incognitoMode.get() else { return }
 
-        Task { [chaptersToMark] in
+        // the last page can be reported many times in a row, e.g. while scrolling at the end of a webtoon chapter
+        let chapters = chaptersToMark.filter { !markedChapterKeys.contains($0.key) }
+        guard !chapters.isEmpty else { return }
+        markedChapterKeys.formUnion(chapters.map(\.key))
+
+        Task {
             await HistoryManager.shared.addHistory(
                 mangaId: manga.identifier,
-                chapters: chaptersToMark
+                chapters: chapters
             )
         }
 
-        if AppSettings.downloads.deleteDownloadAfterReading.get() {
+        if AppSettings.downloads.deleteDownloadAfterReading.get() && chapters.contains(where: { $0.key == chapter.key }) {
             chaptersToRemoveDownload.append(chapter)
         }
     }
