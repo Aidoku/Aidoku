@@ -42,13 +42,10 @@ struct SettingView: View {
     @State private var showLoginWebView = false
     @State private var showButtonConfirm = false
     @State private var showSafari = false
-    @State private var loginCookies: [String: String] = [:]
-    @State private var loginLocalStorage: [String: String] = [:]
     @State private var username = ""
     @State private var password = ""
     @State private var skippedFirst = false
     @State private var loginLoading = false
-    @State private var loginReload = false
     @State private var session: ASWebAuthenticationSession?
     @State private var pageIsActive = false
 
@@ -885,8 +882,9 @@ extension SettingView {
             Text(NSLocalizedString("LOGIN_FAILED_TEXT"))
         }
         .sheet(isPresented: $showLoginWebView) {
-            loginWebSheetView(value: value)
-                .interactiveDismissDisabled()
+            SourceWebLoginView(source: source, setting: setting, login: value, key: key) {
+                showLoginWebView = false
+            }
         }
         .onAppear {
             username = SettingsStore.shared.get(key: key + Self.usernameKeySuffix)
@@ -968,77 +966,6 @@ extension SettingView {
             }
         } else {
             commit()
-        }
-    }
-
-    private func loginWebSheetView(value: LoginSetting) -> some View {
-        PlatformNavigationStack {
-            Group {
-                if let url = value.url.flatMap({ URL(string: $0) }) {
-                    WebView(
-                        url,
-                        key: source?.key,
-                        localStorageKeys: value.localStorageKeys ?? [],
-                        cookies: $loginCookies,
-                        localStorage: $loginLocalStorage,
-                        reloadToggle: $loginReload
-                    )
-                    .edgesIgnoringSafeArea(.bottom)
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    CloseButton {
-                        showLoginWebView = false
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        loginReload = true
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                }
-            }
-            .navigationTitle(setting.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: loginCookies) { newValue in
-                let key = key(setting.key)
-                let keys = Array(newValue.keys)
-                let values = keys.map { newValue[$0]! }
-                SettingsStore.shared.set(key: key + Self.cookieKeysKeySuffix, value: keys)
-                SettingsStore.shared.set(key: key + Self.cookieValuesKeySuffix, value: values)
-
-                func commit() {
-                    if newValue.isEmpty {
-                        SettingsStore.shared.remove(key: key)
-                    } else {
-                        SettingsStore.shared.set(key: key, value: "logged_in") // set key to indicate logged in
-                    }
-                }
-
-                if let source, source.features.handlesWebLogin {
-                    Task {
-                        do {
-                            let success = try await source.handleWebLogin(key: setting.key, cookies: newValue)
-                            if success {
-                                showLoginWebView = false
-                                commit()
-                            }
-                        } catch {
-                            LogManager.logger.error("Error handling web login for \(source.key): \(error)")
-                        }
-                    }
-                } else {
-                    commit()
-                }
-            }
-            .onChange(of: loginLocalStorage) { newValue in
-                let key = key(setting.key)
-                for (lsKey, lsValue) in newValue {
-                    SettingsStore.shared.set(key: key + Self.localStoragePrefix + lsKey, value: lsValue)
-                }
-            }
         }
     }
 
