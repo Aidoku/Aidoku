@@ -1181,7 +1181,8 @@ extension ReaderViewController: @MainActor ReaderHoldingDelegate {
     func setCompleted() {
         guard !AppSettings.general.incognitoMode.get() else { return }
 
-        // the last page can be reported many times in a row, e.g. while scrolling at the end of a webtoon chapter
+        // the last page can be reported twice at once (e.g. by the webtoon and text readers when scrolling stops),
+        // which would send the chapter to trackers twice before either is saved
         let chapters = chaptersToMark.filter { !markedChapterKeys.contains($0.key) }
         guard !chapters.isEmpty else { return }
         markedChapterKeys.formUnion(chapters.map(\.key))
