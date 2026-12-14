@@ -191,7 +191,7 @@ class VerticalContentOffsetPreservingLayout: UICollectionViewFlowLayout {
         for idx in range {
             let indexPath = IndexPath(item: idx, section: section)
             let attributes = currentAttributes[indexPath]
-            height += attributes?.frame.height ?? 0
+            height += (attributes?.frame.height ?? 0) + minimumLineSpacing
         }
         return height * scale
     }
