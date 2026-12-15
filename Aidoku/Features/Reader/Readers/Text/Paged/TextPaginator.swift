@@ -55,6 +55,8 @@ struct PaginationConfig {
 
 /// Main pagination engine
 class TextPaginator {
+    private static let sentenceEnders = CharacterSet(charactersIn: ".!?")
+
     private var config: PaginationConfig
     private var pageSize: CGSize = .zero
 
@@ -99,17 +101,23 @@ class TextPaginator {
     /// Convert markdown to NSAttributedString using Apple's built-in CommonMark parser,
     /// then apply custom styling (fonts, paragraph styles, list formatting) from `config`.
     private func markdownToAttributedString(_ markdown: String) -> NSAttributedString {
+        let baseAttrs = config.attributes
+
         // Parse the full CommonMark document via Apple's AttributedString API
         guard let parsed = try? AttributedString(
             markdown: markdown,
             options: .init(interpretedSyntax: .full)
         ) else {
             // Fallback: plain text with base styling
-            return NSAttributedString(string: markdown, attributes: config.attributes)
+            return NSAttributedString(string: markdown, attributes: baseAttrs)
         }
 
         let result = NSMutableAttributedString()
+        let newlineString = NSAttributedString(string: "\n", attributes: baseAttrs)
         var lastBlockIdentity: Int?
+
+        result.beginEditing()
+        defer { result.endEditing() }
 
         for run in parsed.runs {
             let text = String(parsed[run.range].characters)
@@ -119,7 +127,7 @@ class TextPaginator {
 
             // Insert paragraph separator when the block changes
             if let current = currentIdentity, current != lastBlockIdentity, result.length > 0 {
-                result.append(NSAttributedString(string: "\n", attributes: config.attributes))
+                result.append(newlineString)
             }
 
             // Render inline images (e.g. epub illustrations) as text attachments
@@ -132,7 +140,7 @@ class TextPaginator {
             }
 
             // Determine block-level attributes
-            var runAttrs = config.attributes
+            var runAttrs = baseAttrs
             if let intent = blockIntent {
                 mergeBlockAttributes(into: &runAttrs, intent: intent)
 
@@ -351,47 +359,75 @@ class TextPaginator {
             return [page]
         }
 
+        let fullText = attributedString.string as NSString
+
+        // Reuse a single TextKit stack across pages with a bounded lookahead window
+        // instead of copying and laying out the entire remaining document per page.
+        let textStorage = NSTextStorage()
+        let layoutManager = NSLayoutManager()
+        let textContainer = NSTextContainer(size: contentSize)
+        textContainer.lineFragmentPadding = 0
+        textContainer.lineBreakMode = .byWordWrapping
+        layoutManager.addTextContainer(textContainer)
+        textStorage.addLayoutManager(layoutManager)
+
+        let charsPerLine = contentSize.width / max(4, config.fontSize * 0.35)
+        let linesPerPage = contentSize.height / max(8, config.fontSize + config.lineSpacing)
+        var estimatedWindowLength = max(2048, Int(charsPerLine * linesPerPage * 2))
+        let overflowMargin = 64
+
         while currentLocation < fullLength {
-            // Create fresh text storage with remaining text
-            let remainingRange = NSRange(location: currentLocation, length: fullLength - currentLocation)
-            let remainingText = attributedString.attributedSubstring(from: remainingRange)
+            let remainingLength = fullLength - currentLocation
+            var sliceLength = min(remainingLength, estimatedWindowLength)
+            var characterRange = NSRange(location: 0, length: 0)
+            var glyphRange = NSRange(location: 0, length: 0)
 
-            let textStorage = NSTextStorage(attributedString: remainingText)
-            let layoutManager = NSLayoutManager()
-            let textContainer = NSTextContainer(size: contentSize)
+            while true {
+                var sliceEnd = currentLocation + sliceLength
+                if sliceEnd < fullLength {
+                    let composedRange = fullText.rangeOfComposedCharacterSequence(at: sliceEnd - 1)
+                    sliceEnd = min(fullLength, composedRange.location + composedRange.length)
+                    sliceLength = sliceEnd - currentLocation
+                }
 
-            textContainer.lineFragmentPadding = 0
-            textContainer.lineBreakMode = .byWordWrapping
+                let sliceRange = NSRange(location: currentLocation, length: sliceLength)
+                textStorage.setAttributedString(attributedString.attributedSubstring(from: sliceRange))
+                layoutManager.ensureLayout(for: textContainer)
+                glyphRange = layoutManager.glyphRange(for: textContainer)
 
-            layoutManager.addTextContainer(textContainer)
-            textStorage.addLayoutManager(layoutManager)
+                if glyphRange.length == 0 {
+                    break
+                }
 
-            // Force layout
-            layoutManager.ensureLayout(for: textContainer)
+                var actualGlyphRange = NSRange()
+                characterRange = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: &actualGlyphRange)
 
-            // Get the glyph range that fits in this container
-            let glyphRange = layoutManager.glyphRange(for: textContainer)
+                // Accept once the slice reaches the end of the document or clearly
+                // overflows the container so word wrapping at the page boundary matches
+                // laying out the entire remainder.
+                if sliceEnd == fullLength || (characterRange.location + characterRange.length + overflowMargin <= sliceLength) {
+                    break
+                }
+
+                sliceLength = min(remainingLength, sliceLength * 2)
+            }
 
             if glyphRange.length == 0 {
                 break
             }
-
-            // Convert glyph range to character range
-            var actualGlyphRange = NSRange()
-            let characterRange = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: &actualGlyphRange)
 
             // Adjust for the offset we're at
             let absoluteRange = NSRange(location: currentLocation + characterRange.location, length: characterRange.length)
 
             // Try to break at a paragraph or sentence boundary
             let adjustedRange = adjustRangeToBreakPoint(
-                attributedString: attributedString,
+                text: fullText,
                 proposedRange: absoluteRange
             )
 
             // Extract the page content
             let pageContent = attributedString.attributedSubstring(from: adjustedRange)
-            let markdownSlice = extractMarkdownSlice(from: originalMarkdown, range: adjustedRange)
+            let markdownSlice = pageContent.length > 0 ? "" : extractMarkdownSlice(from: originalMarkdown, range: adjustedRange)
 
             let page = TextPage(
                 id: pageIndex,
@@ -400,6 +436,11 @@ class TextPaginator {
                 range: adjustedRange
             )
             pages.append(page)
+
+            // Adapt lookahead window to actual page density (~2x page length)
+            if adjustedRange.length > 0 {
+                estimatedWindowLength = max(1024, adjustedRange.length * 2)
+            }
 
             // Move to next page
             currentLocation = adjustedRange.location + adjustedRange.length
@@ -428,10 +469,9 @@ class TextPaginator {
     /// Adjust range to break at a clean boundary without wasting too much space.
     /// Only searches the last portion of the page to keep pages consistently full.
     private func adjustRangeToBreakPoint(
-        attributedString: NSAttributedString,
+        text: NSString,
         proposedRange: NSRange
     ) -> NSRange {
-        let text = attributedString.string as NSString
         let endLocation = proposedRange.location + proposedRange.length
 
         // If we're at the end of the text, use the proposed range
@@ -463,11 +503,10 @@ class TextPaginator {
         // Try to find sentence break (. ! ?) in the tail. Only accept an ender that
         // is followed by whitespace; otherwise tokens like "3.5", "example.com" or
         // a closing quote after the period would be split across pages.
-        let sentenceEnders = CharacterSet(charactersIn: ".!?")
         var sentenceSearch = searchRange
         while sentenceSearch.length > 0 {
             let sentenceBreak = text.rangeOfCharacter(
-                from: sentenceEnders,
+                from: Self.sentenceEnders,
                 options: .backwards,
                 range: sentenceSearch
             )
