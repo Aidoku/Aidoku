@@ -11,19 +11,23 @@ The bottom bar is gone for good, and the app opens on a MangaDex and MangaFire p
 - The tab bar is taken out of the view hierarchy instead of only being hidden: the bar and the
   floating search button iOS 26 draws next to it are detached on every layout pass, so no iOS
   version can put the row of Home, Library, History, Settings and Search buttons back on screen.
-- The landing page opens the way both sites do: the menu button on the left, the MangaBee
-  wordmark next to it, and round search and settings buttons on the right. The search box and
-  the row of Trending now, Latest updates and Sources chips are gone; nothing sits under the
-  header any more.
+- The landing page opens the way both sites do: the menu button on the left, the Aidoku
+  wordmark next to it ("Ai" in the text colour, "doku" in the accent colour), and round
+  search and settings buttons on the right, with a hairline under the header as on MangaDex.
+  The search box and the row of Trending now, Latest updates and Sources chips are gone;
+  nothing sits under the header any more.
+- Every place the app named itself MangaBee now says Aidoku: the header, the menu panel, the
+  settings page title and the default appearance theme.
 - The spotlight is MangaDex's carousel card: cover on the left, title and author on the right,
-  a source tag, a Read now button, and arrows with a 1/10 counter underneath.
+  a source tag, a Read now button, and arrows with a 1/10 counter underneath. Swipe the card
+  left or right to move through the titles, as on the mobile site.
 - Rows are MangaFire's cards: cover with the source tag, the metadata line above the title,
   and the title in the accent colour. Row names follow the sites: Popular New Titles,
   Latest Updates and Recommended for You.
 - Section headings are plain bold titles with a View all link, the way both sites head a row.
 - Latest Updates is a list of rows as on MangaDex: cover, title, chapter badge, source, and how
   long ago the chapter came out.
-- The MangaBee settings page is the app's hub now. It has Library, History, Downloads and
+- The Aidoku settings page is the app's hub now. It has Library, History, Downloads and
   Browse sources at the top, the feed switches and compact covers below them, a row into the
   rest of the app's settings, and the version at the bottom. The menu's Settings row opens it.
 
