@@ -26,7 +26,7 @@ enum ThemePreset: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-            case .mangaBee: return "MangaBee"
+            case .mangaBee: return "Aidoku"
             case .mangaDex: return "MangaDex"
             case .mangaFire: return "MangaFire"
             case .graphite: return "Graphite"
