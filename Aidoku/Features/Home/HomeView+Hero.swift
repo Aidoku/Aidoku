@@ -48,6 +48,14 @@ extension HomeView {
                 .padding(.horizontal, 2)
             }
         }
+        .contentShape(Rectangle())
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 24)
+                .onEnded { value in
+                    guard abs(value.translation.width) > 40, items.count > 1 else { return }
+                    step(value.translation.width < 0 ? 1 : -1, count: items.count)
+                }
+        )
     }
 
     func heroCard(_ item: FeedItem) -> some View {

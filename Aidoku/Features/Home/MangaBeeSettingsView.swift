@@ -95,7 +95,7 @@ struct MangaBeeSettingsView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(NSLocalizedString("MangaBee", comment: ""))
+        .navigationTitle(NSLocalizedString("Aidoku", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .tint(accent)
     }

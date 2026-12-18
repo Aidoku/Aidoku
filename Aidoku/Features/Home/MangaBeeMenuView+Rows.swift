@@ -15,12 +15,12 @@ extension MangaBeeMenuView {
     var header: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 1) {
-                    Text("MANGA")
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text("Ai")
                         .font(.system(size: 26, weight: .black))
                         .kerning(-0.6)
                         .foregroundColor(.primary)
-                    Text("BEE")
+                    Text("doku")
                         .font(.system(size: 26, weight: .black))
                         .kerning(-0.6)
                         .foregroundColor(accent)
@@ -87,7 +87,7 @@ extension MangaBeeMenuView {
     }
 
     var footer: some View {
-        Text("MangaBee \(version)")
+        Text("Aidoku \(version)")
             .font(.system(size: 11, weight: .medium))
             .foregroundColor(.secondary)
             .frame(maxWidth: .infinity)

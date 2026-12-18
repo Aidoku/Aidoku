@@ -94,7 +94,7 @@ struct MangaBeeMenuView: View {
                 header
                 group(NSLocalizedString("Library", comment: ""), items: libraryItems)
                 group(NSLocalizedString("Discover", comment: ""), items: discoverItems)
-                group(NSLocalizedString("MangaBee", comment: ""), items: appItems)
+                group(NSLocalizedString("Aidoku", comment: ""), items: appItems)
                 footer
             }
             .padding(.horizontal, 20)

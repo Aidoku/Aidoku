@@ -24,20 +24,26 @@ extension HomeView {
             }
         }
         .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(Color(uiColor: .separator).opacity(0.45))
+                .frame(height: 0.5)
+        }
     }
 
     var wordmark: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text("Manga")
+            Text("Ai")
                 .font(.system(size: 23, weight: .black))
                 .kerning(-0.6)
                 .foregroundColor(.primary)
-            Text("Bee")
+            Text("doku")
                 .font(.system(size: 23, weight: .black))
                 .kerning(-0.6)
                 .foregroundColor(accent)
         }
-        .accessibilityLabel(Text("MangaBee"))
+        .accessibilityLabel(Text("Aidoku"))
     }
 
     func headerButton(icon: String, label: String, action: @escaping () -> Void) -> some View {
