@@ -749,6 +749,10 @@
 "SUWAYOMI_TAGLINE" = "漫画源服务器";
 "SUWAYOMI_INFO" = "Suwayomi 是一款自托管漫画阅读器服务器，支持运行为 Mihon（Tachiyomi）开发的插件。您需要先搭建并运行 Suwayomi 服务器，才能使用此图源。";
 "SUWAYOMI_SETUP" = "Suwayomi 设置";
+"SUMIDOKU" = "Sumidoku";
+"SUMIDOKU_TAGLINE" = "自托管漫画服务器";
+"SUMIDOKU_INFO" = "Sumidoku 是一款自托管漫画服务器，支持运行 Aidoku WASM 图源、OPDS 目录和本地文件。您需要先搭建并运行 Sumidoku 服务器，才能使用此图源。";
+"SUMIDOKU_SETUP" = "Sumidoku 设置";
 "STATUS_LICENSED" = "已授权";
 "STATUS_PUBLISHING_FINISHED" = "已出版完毕";
 "AUTHOR_NAME" = "作者姓名";

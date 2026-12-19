@@ -336,6 +336,12 @@
 "ARTIST_NAME" = "Artist name";
 "INVALID_KEY" = "Invalid Key";
 
+// Sumidoku
+"SUMIDOKU" = "Sumidoku";
+"SUMIDOKU_TAGLINE" = "Self-hosted manga server";
+"SUMIDOKU_INFO" = "Sumidoku is a self-hosted manga server that runs Aidoku WASM sources, OPDS catalogs and local files. You will need a Sumidoku server set up and running in order to use this source.";
+"SUMIDOKU_SETUP" = "Sumidoku Setup";
+
 // Manga
 "UNTITLED" = "Untitled";
 "STATUS_ONGOING" = "Ongoing";
