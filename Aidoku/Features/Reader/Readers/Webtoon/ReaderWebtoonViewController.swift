@@ -508,7 +508,19 @@ extension ReaderWebtoonViewController: UIContextMenuInteractionDelegate {
                 }
             }
 
-            return UIMenu(title: "", children: [shareAction, saveToPhotosAction, reloadAction])
+            var children: [UIMenuElement] = [shareAction, saveToPhotosAction, reloadAction]
+            if
+                #available(iOS 18.0, *),
+                AppSettings.reader.translatePages.get(),
+                let menu = PageTranslator.shared.contextMenu(page: node.page, image: image, setImage: { version in
+                    // not if the page was reloaded or scrolled away while it was translated
+                    guard node.imageNode.image === image else { return }
+                    node.showPageImageVersion(version)
+                })
+            {
+                children.append(menu)
+            }
+            return UIMenu(title: "", children: children)
         })
     }
 
@@ -690,6 +702,9 @@ extension ReaderWebtoonViewController {
         guard !chapters.contains(prevChapter) else { return }
         // hold our own reference
         let preloadedPages = await viewModel.preload(chapter: prevChapter)
+        if #available(iOS 18.0, *), AppSettings.reader.translatePages.get() {
+            PageTranslator.shared.register(preloadedPages)
+        }
 
         // check if pages failed to load
         if preloadedPages.isEmpty {
@@ -753,6 +768,9 @@ extension ReaderWebtoonViewController {
         guard let nextChapter = delegate?.getNextChapter() else { return }
         guard !chapters.contains(nextChapter) else { return }
         let preloadedPages = await viewModel.preload(chapter: nextChapter)
+        if #available(iOS 18.0, *), AppSettings.reader.translatePages.get() {
+            PageTranslator.shared.register(preloadedPages)
+        }
 
         // check if pages failed to load
         if preloadedPages.isEmpty {

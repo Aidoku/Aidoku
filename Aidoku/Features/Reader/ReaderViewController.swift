@@ -69,6 +69,7 @@ class ReaderViewController: BaseObservingViewController {
     }
 
     private lazy var activityIndicator = UIActivityIndicatorView(style: .medium)
+    private var pageTranslationController: UIViewController?
     private lazy var toolbarView = ReaderToolbarView()
     private var toolbarViewWidthConstraint: NSLayoutConstraint?
 
@@ -248,6 +249,7 @@ class ReaderViewController: BaseObservingViewController {
 
         add(child: descriptionButtonController)
         view.addSubview(autoScrollButton)
+        updatePageTranslationSession()
 
         toolbarItems = [toolbarButtonItemView]
         navigationController?.isToolbarHidden = false
@@ -311,6 +313,34 @@ class ReaderViewController: BaseObservingViewController {
         updateAutoScrollButton()
     }
 
+    /// Adds the invisible view that provides the translation session while page translation is enabled,
+    /// for the language of the current chapter.
+    private func updatePageTranslationSession() {
+        guard #available(iOS 18.0, *) else { return }
+        if AppSettings.reader.translatePages.get() {
+            let translator = PageTranslator.shared
+            let previousSource = translator.source
+            let previousTarget = translator.target
+            translator.configure(
+                manga: manga.identifier,
+                language: chapter.language ?? source?.languages.first,
+                readingMode: readingMode
+            )
+            guard pageTranslationController == nil || translator.source != previousSource || translator.target != previousTarget else { return }
+            pageTranslationController?.remove()
+            let controller = UIHostingController(rootView: PageTranslationSessionView(source: translator.source, target: translator.target))
+            controller.view.frame = CGRect(x: 0, y: 0, width: 1, height: 1)
+            controller.view.backgroundColor = .clear
+            controller.view.isUserInteractionEnabled = false
+            controller.view.accessibilityElementsHidden = true
+            add(child: controller)
+            pageTranslationController = controller
+        } else {
+            pageTranslationController?.remove()
+            pageTranslationController = nil
+        }
+    }
+
     override func observe() {
         addObserver(forName: "Reader.readingMode.\(manga.identifier)") { [weak self] _ in
             guard let self else { return }
@@ -338,6 +368,12 @@ class ReaderViewController: BaseObservingViewController {
         addObserver(forName: AppSettings.reader.upscaleQuality.key, using: reloadBlock)
         addObserver(forName: "Reader.cropBorders", using: reloadBlock)
         addObserver(forName: "Reader.liveText", using: reloadBlock)
+        let pageTranslationBlock: (Notification) -> Void = { [weak self] notification in
+            self?.updatePageTranslationSession()
+            reloadBlock(notification)
+        }
+        addObserver(forName: AppSettings.reader.translatePages.key, using: pageTranslationBlock)
+        addObserver(forName: AppSettings.reader.translationLanguage.key, using: pageTranslationBlock)
         addObserver(forName: AppSettings.dictionary.overlayPadding.key, using: reloadBlock)
         addObserver(forName: AppSettings.dictionary.overlayTextScaleMultiplier.key, using: reloadBlock)
         let dictionaryReloadBlock: (Notification) -> Void = { [weak self] _ in
@@ -717,6 +753,8 @@ extension ReaderViewController {
                 }
         }
 
+        updatePageTranslationSession()
+
         if !(reader is ReaderTextViewController) {
             switch readingMode {
                 case .ltr, .rtl, .vertical:
@@ -1060,6 +1098,7 @@ extension ReaderViewController: @MainActor ReaderHoldingDelegate {
 
         self.chapter = chapter
         self.chaptersToMark = [chapter]
+        updatePageTranslationSession()
         configureBarToggleTapGestures()
         configureDictionaryLookupGesture()
         configureDictionaryOverlayInteractionMode()
@@ -1138,6 +1177,9 @@ extension ReaderViewController: @MainActor ReaderHoldingDelegate {
         self.pages = pages
         toolbarView.totalPages = pages.count
         activityIndicator.stopAnimating()
+        if #available(iOS 18.0, *), AppSettings.reader.translatePages.get() {
+            PageTranslator.shared.translateAhead(pages, source: source, pageStore: temporaryPageStore)
+        }
         if pages.isEmpty {
             // no pages, show error
             showLoadFailAlert()
