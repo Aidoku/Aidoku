@@ -19,13 +19,13 @@ protocol PageTracker: Tracker {
     func getProgress(trackId: String, chapters: [AidokuRunner.Chapter]) async throws -> [String: ChapterReadProgress]
 }
 
-struct ChapterReadProgress: Codable {
+struct ChapterReadProgress: Codable, Hashable {
     let completed: Bool
     let page: Int
     var date: Date?
 }
 
-struct PageTrackUpdate: Codable {
+struct PageTrackUpdate: Codable, Hashable {
     let trackerId: String
     let trackId: String
     let chapterId: ChapterIdentifier
