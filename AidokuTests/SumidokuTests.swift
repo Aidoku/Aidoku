@@ -185,4 +185,37 @@ import Testing
             #expect(url.absoluteString == "http://127.0.0.1:3000/api/v1/chapter/10/page/\(index)")
         }
     }
+
+    @Test func testChapterDecodingWithoutLocked() throws {
+        let json = """
+            [
+              {"id": 1, "title": "Extra", "chapter_number": null},
+              {"id": 2, "title": "Chapter 2", "chapter_number": 2}
+            ]
+            """
+        let chapters = try JSONDecoder().decode([SumidokuChapter].self, from: Data(json.utf8))
+        #expect(chapters.count == 2)
+        let chapter = chapters[0].intoChapter(baseUrl: URL(string: "http://127.0.0.1:3000/")!)
+        #expect(chapter.locked == false)
+    }
+
+    @Test func testSubPathUrlResolution() throws {
+        let baseUrl = URL(string: "https://example.com/sumidoku/")!
+        #expect(
+            URL(sumidokuPath: "/api/v1/chapter/10/page/1", relativeTo: baseUrl)?.absoluteString
+                == "https://example.com/sumidoku/api/v1/chapter/10/page/1"
+        )
+        #expect(
+            URL(sumidokuPath: "api/v1/manga/1/cover", relativeTo: baseUrl)?.absoluteString
+                == "https://example.com/sumidoku/api/v1/manga/1/cover"
+        )
+        #expect(
+            URL(sumidokuPath: "https://cdn.example.com/1.jpg", relativeTo: baseUrl)?.absoluteString
+                == "https://cdn.example.com/1.jpg"
+        )
+        #expect(
+            URL(sumidokuPath: "//cdn.example.com/1.jpg", relativeTo: baseUrl)?.absoluteString
+                == "https://cdn.example.com/1.jpg"
+        )
+    }
 }

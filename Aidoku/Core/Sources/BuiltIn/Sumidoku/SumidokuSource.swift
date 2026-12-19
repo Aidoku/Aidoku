@@ -61,6 +61,7 @@ actor SumidokuSourceRunner: Runner {
 
     private var name: String
     private var server: String
+    private var sessionRefresh: Task<Void, Never>?
 
     init(sourceKey: String, name: String, server: String) {
         self.sourceKey = sourceKey
@@ -174,14 +175,33 @@ actor SumidokuSourceRunner: Runner {
         return pages.compactMap { $0.intoPage(baseUrl: baseUrl, chapterId: chapterId) }
     }
 
-    func getImageRequest(url: String, context _: PageContext?) async throws -> URLRequest {
+    func getImageRequest(url: String, context: PageContext?) async throws -> URLRequest {
         guard let url = URL(string: url) else { throw SourceError.message("INVALID_URL") }
         var request = URLRequest(url: url)
+        // headers provided by the server for the page (e.g. Referer)
+        for (field, value) in context ?? [:] {
+            request.setValue(value, forHTTPHeaderField: field)
+        }
+        if request.value(forHTTPHeaderField: "Accept") == nil {
+            request.setValue("image/*", forHTTPHeaderField: "Accept")
+        }
         if let serverUrl = try? helper.getConfiguredServer(), url.absoluteString.hasPrefix(serverUrl.absoluteString) {
+            await refreshSessionIfNeeded()
             helper.authorize(request: &request)
         }
-        request.setValue("image/*", forHTTPHeaderField: "Accept")
         return request
+    }
+
+    /// Renews an expiring basic-login token once, even when many images are requested at the same time.
+    private func refreshSessionIfNeeded() async {
+        if let sessionRefresh {
+            await sessionRefresh.value
+            return
+        }
+        let task = Task { [helper] in await helper.refreshSessionIfNeeded() }
+        sessionRefresh = task
+        await task.value
+        sessionRefresh = nil
     }
 
     func getBaseUrl() async throws -> URL? {
@@ -190,8 +210,17 @@ actor SumidokuSourceRunner: Runner {
 
     func handleDeepLink(url: String) async throws -> DeepLinkResult? {
         let baseUrl = try helper.getConfiguredServer()
-        guard let url = URL(string: url), url.host == baseUrl.host else { return nil }
-        let components = url.pathComponents.filter { $0 != "/" }
+        guard
+            let url = URL(string: url),
+            url.scheme?.lowercased() == baseUrl.scheme?.lowercased(),
+            url.host?.lowercased() == baseUrl.host?.lowercased(),
+            url.port == baseUrl.port
+        else { return nil }
+        // the link must live under the configured base path (servers can be hosted under a sub-path)
+        let basePath = baseUrl.pathComponents.filter { $0 != "/" }
+        let path = url.pathComponents.filter { $0 != "/" }
+        guard path.starts(with: basePath) else { return nil }
+        let components = Array(path.dropFirst(basePath.count))
         if components.count == 2, components[0] == "manga", Int(components[1]) != nil {
             return .init(mangaKey: components[1])
         }
@@ -204,7 +233,7 @@ actor SumidokuSourceRunner: Runner {
             return false
         }
 
-        UserDefaults.standard.setValue(response.token, forKey: "\(sourceKey).token")
+        helper.storeSession(response)
         UserDefaults.standard.setValue(nil, forKey: "\(sourceKey).login_key")
         return true
     }
@@ -214,21 +243,28 @@ actor SumidokuSourceRunner: Runner {
             case "login":
                 let isLoggedIn = UserDefaults.standard.value(forKey: "\(sourceKey).login") != nil
                 if !isLoggedIn {
-                    UserDefaults.standard.setValue(nil, forKey: "\(sourceKey).token")
+                    helper.clearSession()
+                    // make sure stored credentials can't silently log back in on the next 401
+                    UserDefaults.standard.removeObject(forKey: "\(sourceKey).login.username")
+                    UserDefaults.standard.removeObject(forKey: "\(sourceKey).login.password")
                 }
 
             case "login_key":
                 let apiKey = UserDefaults.standard.string(forKey: "\(sourceKey).login_key") ?? ""
                 if apiKey.isEmpty {
                     if UserDefaults.standard.value(forKey: "\(sourceKey).login") == nil {
-                        UserDefaults.standard.setValue(nil, forKey: "\(sourceKey).token")
+                        helper.clearSession()
                     }
                 } else {
                     let server = try helper.getConfiguredServer()
                     guard await SumidokuHelper.checkApiKey(server: server, apiKey: apiKey) else {
                         LogManager.logger.error("Sumidoku: Failed to log in with provided API key")
+                        // don't keep an invalid key around, otherwise settings would treat it as
+                        // logged in and hide the basic login option
+                        UserDefaults.standard.removeObject(forKey: "\(sourceKey).login_key")
                         return
                     }
+                    helper.clearSession()
                     UserDefaults.standard.setValue(apiKey, forKey: "\(sourceKey).token")
                     // clear basic login so it doesn't override the API key
                     UserDefaults.standard.setValue(nil, forKey: "\(sourceKey).login")
@@ -355,7 +391,10 @@ extension SumidokuSourceRunner {
             )
         )
 
-        let serverUrl = try helper.getConfiguredServer()
+        // keep the name/server fields editable even when no valid server is configured
+        guard let serverUrl = try? helper.getConfiguredServer() else {
+            return settings
+        }
         let isBasicLoggedIn = UserDefaults.standard.value(forKey: "\(sourceKey).login") != nil
         let authEnabled = await SumidokuHelper.getAuthStatus(server: serverUrl)?.enabled ?? isBasicLoggedIn
         if authEnabled, !isApiKeyLoggedIn {

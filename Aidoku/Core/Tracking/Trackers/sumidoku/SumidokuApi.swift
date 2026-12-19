@@ -10,14 +10,15 @@ actor SumidokuApi {
         guard let mangaId = Int(seriesId) else { throw SumidokuTrackerError.invalidId }
 
         let helper = SumidokuHelper(sourceKey: sourceKey)
-        let manga: SumidokuManga = try await helper.request(path: "api/v1/manga/\(mangaId)")
         let chapters: [SumidokuChapter] = try await helper.request(path: "api/v1/manga/\(mangaId)/chapters")
 
         let lastReadChapter = chapters
             .filter { $0.isRead == true }
             .compactMap(\.chapterNumber)
             .max()
-        let totalChapters = manga.chapterCount ?? chapters.compactMap(\.chapterNumber).max().map { Int(floor($0)) }
+        // chapterCount counts chapter entries (e.g. one per scanlator), so derive the
+        // total from chapter numbers to keep it in the same unit as lastReadChapter
+        let totalChapters = chapters.compactMap(\.chapterNumber).max().map { Int(floor($0)) }
 
         return .init(
             lastReadChapter: lastReadChapter,
@@ -36,7 +37,10 @@ actor SumidokuApi {
         let helper = SumidokuHelper(sourceKey: sourceKey)
         let chapters: [SumidokuChapter] = try await helper.request(path: "api/v1/manga/\(mangaId)/chapters")
         let ids = chapters
-            .filter { !$0.locked && floor($0.chapterNumber ?? 0) <= lastReadChapter }
+            .filter { chapter in
+                guard chapter.locked != true, let chapterNumber = chapter.chapterNumber else { return false }
+                return chapterNumber <= lastReadChapter
+            }
             .map(\.id)
         guard !ids.isEmpty else { return }
 

@@ -25,7 +25,8 @@ struct SumidokuSetupView: View {
 
     private func check(server: String) async -> ServerCheck {
         guard
-            let serverUrl = URL(string: server),
+            // keep the base path when resolving API paths (servers can be hosted under a sub-path)
+            let serverUrl = server.urlWithTrailingSlash(),
             let status = await SumidokuHelper.getAuthStatus(server: serverUrl)
         else {
             return ServerCheck()
@@ -62,7 +63,7 @@ struct SumidokuSetupView: View {
             return false
         }
 
-        UserDefaults.standard.setValue(response.token, forKey: "\(key).token")
+        SumidokuHelper.storeSession(response, sourceKey: key)
         return true
     }
 

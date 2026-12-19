@@ -137,7 +137,7 @@ struct SumidokuChapter: Decodable, Sendable {
     let url: String?
     let language: String?
     let thumbnail: String?
-    let locked: Bool
+    let locked: Bool?
     let isRead: Bool?
     let isBookmarked: Bool?
     let lastPageRead: Int?
@@ -172,8 +172,8 @@ struct SumidokuChapter: Decodable, Sendable {
             scanlators: scanlators?.isEmpty == false ? scanlators : nil,
             url: URL(string: "reader/\(id)", relativeTo: baseUrl),
             language: language,
-            thumbnail: thumbnail.flatMap { URL(string: $0, relativeTo: baseUrl)?.absoluteString },
-            locked: locked
+            thumbnail: thumbnail.flatMap { URL(sumidokuPath: $0, relativeTo: baseUrl)?.absoluteString },
+            locked: locked ?? false
         )
     }
 }
@@ -189,7 +189,7 @@ struct SumidokuPage: Decodable, Sendable {
         let content: AidokuRunner.PageContent
         switch self.content {
             case let .url(url, headers):
-                guard let resolved = URL(string: url, relativeTo: baseUrl) else { return nil }
+                guard let resolved = URL(sumidokuPath: url, relativeTo: baseUrl) else { return nil }
                 content = .url(url: resolved, context: headers?.isEmpty == false ? headers : nil)
             case let .text(text):
                 content = .text(text)
@@ -202,7 +202,7 @@ struct SumidokuPage: Decodable, Sendable {
 
         return .init(
             content: content,
-            thumbnail: thumbnail.flatMap { URL(string: $0, relativeTo: baseUrl) },
+            thumbnail: thumbnail.flatMap { URL(sumidokuPath: $0, relativeTo: baseUrl) },
             hasDescription: hasDescription,
             description: description
         )
@@ -250,6 +250,16 @@ enum SumidokuPageContent: Decodable, Sendable {
                 self.headers = try? container.decode([String: String].self)
             }
         }
+    }
+}
+
+extension URL {
+    /// Resolves a server-returned path against the configured server URL.
+    /// Server-relative paths ("/api/...") are resolved under the base path so
+    /// servers hosted under a sub-path (e.g. https://host/sumidoku/) keep working.
+    init?(sumidokuPath path: String, relativeTo baseUrl: URL) {
+        let isServerRelative = path.hasPrefix("/") && !path.hasPrefix("//")
+        self.init(string: isServerRelative ? String(path.dropFirst()) : path, relativeTo: baseUrl)
     }
 }
 

@@ -15,6 +15,29 @@ struct SumidokuHelper: Sendable {
         }
     }
 
+    /// Stores a basic-login session token along with its expiry (seconds since epoch).
+    func storeSession(_ response: SumidokuLoginResponse) {
+        Self.storeSession(response, sourceKey: sourceKey)
+    }
+
+    static func storeSession(_ response: SumidokuLoginResponse, sourceKey: String) {
+        UserDefaults.standard.setValue(response.token, forKey: "\(sourceKey).token")
+        UserDefaults.standard.setValue(response.expiresAt, forKey: "\(sourceKey).token_expires_at")
+    }
+
+    func clearSession() {
+        UserDefaults.standard.removeObject(forKey: "\(sourceKey).token")
+        UserDefaults.standard.removeObject(forKey: "\(sourceKey).token_expires_at")
+    }
+
+    /// Renews the basic-login token if it has expired or is about to expire.
+    /// Used before requests that don't go through `send` (e.g. image requests).
+    func refreshSessionIfNeeded() async {
+        let expiresAt = UserDefaults.standard.integer(forKey: "\(sourceKey).token_expires_at")
+        guard expiresAt > 0, Date().timeIntervalSince1970 >= TimeInterval(expiresAt - 60) else { return }
+        _ = await recoverAuthentication()
+    }
+
     func getConfiguredServer() throws(SourceError) -> URL {
         guard let server = UserDefaults.standard.string(forKey: "\(sourceKey).server")?.urlWithTrailingSlash() else {
             throw SourceError.message("NO_SERVER_CONFIGURED")
@@ -102,10 +125,12 @@ struct SumidokuHelper: Sendable {
             let password = UserDefaults.standard.string(forKey: "\(sourceKey).login.password"),
             let response = await Self.login(server: server, username: username, password: password)
         else {
+            // don't keep retrying the login on every image request if recovery fails
+            UserDefaults.standard.removeObject(forKey: "\(sourceKey).token_expires_at")
             return false
         }
 
-        UserDefaults.standard.setValue(response.token, forKey: "\(sourceKey).token")
+        storeSession(response)
         return true
     }
 
