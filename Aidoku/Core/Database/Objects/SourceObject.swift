@@ -68,6 +68,7 @@ extension SourceObjectData {
     }
 
     func toInfo() -> SourceInfo? {
+        guard !SourceBlocklist.isBlocked(sourceId: id) else { return nil }
         if let data = customSource, let config = try? CustomSourceConfig(from: data) {
             return config.toSource().toInfo()
         }

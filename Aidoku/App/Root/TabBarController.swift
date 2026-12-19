@@ -75,7 +75,15 @@ class TabBarController: UITabBarController {
         delegate = self
 
         let libraryViewController = NavigationController(rootViewController: LibraryViewController())
-        let browseViewController = NavigationController(rootViewController: BrowseViewController())
+
+        // the landing page: a MangaDex and MangaFire style feed
+        let homePath = NavigationCoordinator(rootViewController: nil)
+        let homeHostingController = UIHostingController(rootView: HomeView().environmentObject(homePath))
+        homeHostingController.navigationItem.largeTitleDisplayMode = .never
+        homeHostingController.navigationItem.title = ""
+        homePath.rootViewController = homeHostingController
+        let homeViewController = NavigationController(rootViewController: homeHostingController)
+
         let searchViewController = NavigationController(rootViewController: searchController)
         searchNavigationController = searchViewController
 
@@ -108,7 +116,7 @@ class TabBarController: UITabBarController {
         self.settingsPath = settingsPath
 
         libraryViewController.navigationBar.prefersLargeTitles = true
-        browseViewController.navigationBar.prefersLargeTitles = true
+        homeViewController.navigationBar.prefersLargeTitles = false
         historyViewController.navigationBar.prefersLargeTitles = true
         searchViewController.navigationBar.prefersLargeTitles = true
 
@@ -119,18 +127,18 @@ class TabBarController: UITabBarController {
             searchTab.automaticallyActivatesSearch = true
             let fixedTabs = [
                 UITab(
-                    title: NSLocalizedString("LIBRARY"),
-                    image: UIImage(systemName: "books.vertical.fill"),
+                    title: NSLocalizedString("HOME"),
+                    image: UIImage(systemName: "house.fill"),
                     identifier: "0"
                 ) { _ in
-                    libraryViewController
+                    homeViewController
                 },
                 UITab(
-                    title: NSLocalizedString("BROWSE"),
-                    image: UIImage(systemName: "globe"),
+                    title: NSLocalizedString("LIBRARY"),
+                    image: UIImage(systemName: "books.vertical.fill"),
                     identifier: "1"
                 ) { _ in
-                    browseViewController
+                    libraryViewController
                 },
                 UITab(
                     title: NSLocalizedString("HISTORY"),
@@ -153,14 +161,14 @@ class TabBarController: UITabBarController {
             }
             tabs = fixedTabs + [searchTab]
         } else {
+            homeViewController.tabBarItem = UITabBarItem(
+                title: NSLocalizedString("HOME"),
+                image: UIImage(systemName: "house.fill"),
+                tag: 0
+            )
             libraryViewController.tabBarItem = UITabBarItem(
                 title: NSLocalizedString("LIBRARY"),
                 image: UIImage(systemName: "books.vertical.fill"),
-                tag: 0
-            )
-            browseViewController.tabBarItem = UITabBarItem(
-                title: NSLocalizedString("BROWSE"),
-                image: UIImage(systemName: "globe"),
                 tag: 1
             )
             historyViewController.tabBarItem = UITabBarItem(
@@ -177,8 +185,8 @@ class TabBarController: UITabBarController {
                 tag: 4
             )
             viewControllers = [
+                homeViewController,
                 libraryViewController,
-                browseViewController,
                 historyViewController,
                 searchViewController,
                 settingsViewController
@@ -186,7 +194,15 @@ class TabBarController: UITabBarController {
         }
 
         let updateCount = AppSettings.browse.updateCount.get()
-        browseViewController.tabBarItem.badgeValue = updateCount > 0 ? String(updateCount) : nil
+        homeViewController.tabBarItem.badgeValue = updateCount > 0 ? String(updateCount) : nil
+
+        NotificationCenter.default.addObserver(
+            forName: .homeOpenSearch,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.selectSearchTab()
+        }
 
         NotificationCenter.default.publisher(for: .init(AppSettings.general.incognitoMode.key))
             .sink { [weak self] _ in
@@ -233,6 +249,16 @@ extension TabBarController {
 
         searchNavigationController?.popToRootViewController(animated: false)
         searchController.search(for: query)
+    }
+
+    /// Switches to the search tab without running a query.
+    func selectSearchTab() {
+        if #available(iOS 26.0, *) {
+            selectedTab = tabs.last
+        } else if let searchNavigationController {
+            selectedViewController = searchNavigationController
+        }
+        searchNavigationController?.popToRootViewController(animated: false)
     }
 
     func showLibraryRefreshView() {

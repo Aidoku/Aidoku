@@ -55,4 +55,17 @@ class MangaViewController: UIHostingController<MangaView> {
     required init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // keep the source's website look on its manga pages
+        SourceThemeManager.shared.activate(sourceKey: manga.sourceKey)
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isMovingFromParent || isBeingDismissed {
+            SourceThemeManager.shared.deactivate(sourceKey: manga.sourceKey)
+        }
+    }
 }

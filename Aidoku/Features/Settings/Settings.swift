@@ -40,6 +40,8 @@ enum Settings {
 
     private static let sourceLanguageTitles = sourceLanguageCodes.map { SourceLanguage.displayName(for: $0) }
 
+    /// Root settings layout, grouped so related pages sit together:
+    /// reading first, then content and data, then system-level tools.
     static let settings: [Setting] = [
         .init(value: .group(.init(items: [
             .init(
@@ -48,13 +50,19 @@ enum Settings {
                 value: .toggle(.init(subtitle: NSLocalizedString("INCOGNITO_MODE_TEXT")))
             )
         ]))),
-        .init(value: .group(.init(items: [
+        .init(title: "Reading", value: .group(.init(items: readingPages))),
+        .init(title: "Content", value: .group(.init(items: contentPages))),
+        .init(title: "System", value: .group(.init(items: systemPages)))
+    ]
+
+    private static var readingPages: [Setting] {
+        var pages: [Setting] = [
             .init(
                 title: NSLocalizedString("APPEARANCE"),
                 value: .page(.init(
                     items: appearanceSettings,
                     inlineTitle: true,
-                    icon: .system(name: "textformat.size", color: "blue")
+                    icon: .system(name: "paintbrush.fill", color: "orange")
                 ))
             ),
             .init(
@@ -73,31 +81,79 @@ enum Settings {
                     icon: .system(name: "book.fill", color: "green")
                 ))
             )
-        ] + {
-            if #available(iOS 18.0, *) {
-                [
-                    .init(
-                        title: NSLocalizedString("DICTIONARIES"),
-                        value: .page(.init(
-                            items: dictionarySettings,
-                            icon: .system(name: "character.book.closed.fill", color: "indigo"),
-                            info: NSLocalizedString("DICTIONARY_SETTINGS_TEXT")
-                        ))
-                    )
-                ]
-            } else {
-                []
-            }
-        }() + [
+        ]
+
+        if #available(iOS 18.0, *) {
+            pages.append(
+                .init(
+                    title: NSLocalizedString("DICTIONARIES"),
+                    value: .page(.init(
+                        items: dictionarySettings,
+                        icon: .system(name: "character.book.closed.fill", color: "indigo"),
+                        info: NSLocalizedString("DICTIONARY_SETTINGS_TEXT")
+                    ))
+                )
+            )
+        }
+
+        pages.append(
             .init(
                 key: "Tracking",
                 title: NSLocalizedString("TRACKING"),
                 value: .page(.init(
                     items: [],
                     inlineTitle: true,
-                    icon: .system(name: "clock.arrow.2.circlepath", color: "orange", inset: 4)
+                    icon: .system(name: "clock.arrow.2.circlepath", color: "purple", inset: 4)
+                ))
+            )
+        )
+
+        return pages
+    }
+
+    private static var contentPages: [Setting] {
+        [
+            .init(
+                key: "SourceLists",
+                title: NSLocalizedString("SOURCE_LISTS"),
+                value: .page(.init(
+                    items: [],
+                    inlineTitle: true,
+                    icon: .system(name: "globe", color: "green")
                 ))
             ),
+            .init(
+                key: "Downloads",
+                title: NSLocalizedString("DOWNLOADS"),
+                value: .page(.init(
+                    items: downloadSettings,
+                    inlineTitle: true,
+                    icon: .system(name: "arrow.down.circle.fill", color: "blue", inset: 6)
+                ))
+            ),
+            .init(
+                key: "Backups",
+                title: NSLocalizedString("BACKUPS"),
+                value: .page(.init(
+                    items: [],
+                    inlineTitle: true,
+                    icon: .system(name: "externaldrive.fill", color: "red")
+                ))
+            ),
+            .init(
+                key: "Insights",
+                title: NSLocalizedString("INSIGHTS"),
+                value: .page(.init(
+                    items: [],
+                    inlineTitle: true,
+                    icon: .system(name: "chart.bar.xaxis", color: "teal")
+                ))
+            )
+        ]
+    }
+
+    private static var systemPages: [Setting] {
+        [
             .init(
                 title: NSLocalizedString("ICLOUD_SYNC"),
                 value: .page(.init(
@@ -105,7 +161,10 @@ enum Settings {
                         .init(value: .group(.init(items: [
                             .init(
                                 key: AppSettings.general.icloudSync.key,
-                                title: String(format: NSLocalizedString("%@_EXPERIMENTAL"), NSLocalizedString("ICLOUD_SYNC")),
+                                title: String(
+                                    format: NSLocalizedString("%@_EXPERIMENTAL"),
+                                    NSLocalizedString("ICLOUD_SYNC")
+                                ),
                                 requires: AppSettings.flags.isiCloudAvailable.key,
                                 value: .toggle(.init())
                             )
@@ -126,9 +185,7 @@ enum Settings {
                     inlineTitle: true,
                     icon: .system(name: "gearshape.2.fill", color: "gray", inset: 4)
                 ))
-            )
-        ]))),
-        .init(value: .group(.init(items: [
+            ),
             .init(
                 key: "About",
                 title: NSLocalizedString("ABOUT"),
@@ -137,49 +194,44 @@ enum Settings {
                     inlineTitle: true,
                     icon: .system(name: "info.circle.fill", color: "gray", inset: 6)
                 ))
-            ),
-            .init(
-                key: "Insights",
-                title: NSLocalizedString("INSIGHTS"),
-                value: .page(.init(
-                    items: [],
-                    inlineTitle: true,
-                    icon: .system(name: "chart.bar.xaxis", color: "indigo")
-                ))
-            ),
-            .init(
-                key: "SourceLists",
-                title: NSLocalizedString("SOURCE_LISTS"),
-                value: .page(.init(
-                    items: [],
-                    inlineTitle: true,
-                    icon: .system(name: "globe", color: "green")
-                ))
-            ),
-            .init(
-                key: "Backups",
-                title: NSLocalizedString("BACKUPS"),
-                value: .page(.init(
-                    items: [],
-                    inlineTitle: true,
-                    icon: .system(name: "externaldrive.fill", color: "red")
-                ))
-            ),
-            .init(
-                key: "Downloads",
-                title: NSLocalizedString("DOWNLOADS"),
-                value: .page(.init(
-                    items: downloadSettings,
-                    inlineTitle: true,
-                    icon: .system(name: "arrow.down.circle.fill", color: "blue", inset: 6)
-                ))
             )
-        ])))
-    ]
+        ]
+    }
 }
 
 extension Settings {
-    private static let appearanceSettings: [Setting] = [
+    static let appearanceSettings: [Setting] = [
+        .init(value: .group(.init(
+            footer: "Themes restyle the accent color, the app chrome and the shapes used across the app.",
+            items: [
+                .init(
+                    key: AppSettings.appearance.themePreset.key,
+                    title: "Theme",
+                    value: .select(.init(
+                        values: ThemePreset.allCases.map(\.rawValue),
+                        titles: ThemePreset.allCases.map(\.title)
+                    ))
+                ),
+                .init(
+                    key: AppSettings.appearance.accentHex.key,
+                    title: "Accent Color",
+                    value: .select(.init(
+                        values: [""] + ThemeAccent.allCases.map(\.hex),
+                        titles: ["Match Theme"] + ThemeAccent.allCases.map(\.title)
+                    ))
+                ),
+                .init(
+                    key: AppSettings.appearance.cornerRadius.key,
+                    title: "Corner Radius",
+                    value: .stepper(.init(minimumValue: 0, maximumValue: 20, stepValue: 1))
+                ),
+                .init(
+                    key: AppSettings.appearance.coverBorder.key,
+                    title: "Cover Borders",
+                    value: .toggle(.init(subtitle: "Draw a thin outline around cover art"))
+                )
+            ]
+        ))),
         .init(value: .group(.init(items: [
             .init(
                 key: AppSettings.appearance.appearance.key,
@@ -208,7 +260,7 @@ extension Settings {
         )
     ]
 
-    private static let librarySettings: [Setting] = [
+    static let librarySettings: [Setting] = [
         .init(value: .group(.init(items: [
             .init(
                 key: AppSettings.library.opensReaderView.key,
@@ -369,7 +421,7 @@ extension Settings {
         }
     }()
 
-    private static let readerSettings: [Setting] = [
+    static let readerSettings: [Setting] = [
         .init(value: .group(.init(items: [
             .init(
                 key: "Reader.readingMode",
@@ -697,7 +749,7 @@ extension Settings {
         )
     ]
 
-    private static let dictionarySettings: [Setting] = [
+    static let dictionarySettings: [Setting] = [
         .init(
             value: .group(.init(items: [
                 .init(
@@ -840,7 +892,7 @@ extension Settings {
         )
     ]
 
-    private static let advancedSettings: [Setting] = [
+    static let advancedSettings: [Setting] = [
         .init(
             title: NSLocalizedString("LOGGING"),
             value: .group(.init(items: [

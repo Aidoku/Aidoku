@@ -41,6 +41,7 @@ struct SourceHomeContentView: View {
     @State private var listingLoadState: ListingLoadState = .loading
 
     @StateObject private var path: NavigationCoordinator
+    @ObservedObject private var themeObserver = ThemeObserver.shared
 
     private var currentListing: AidokuRunner.Listing? {
         listing(for: listingSelection)
@@ -69,9 +70,14 @@ struct SourceHomeContentView: View {
                 ScrollView {
                     VStack {}.id(0) // indicator to scroll to the top
 
-                    scrollContent(containerWidth: containerWidth)
-                        .frame(maxWidth: .infinity)
-                        .opacity(error != nil ? 0 : 1)
+                    VStack(spacing: 16) {
+                        // the site's masthead, so its page reads like its website
+                        SourceSiteHeader(source: source)
+
+                        scrollContent(containerWidth: containerWidth)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .opacity(error != nil ? 0 : 1)
                 }
                 .overlay {
                     if let error {
@@ -174,6 +180,7 @@ struct SourceHomeContentView: View {
                 containerWidth = width
             }
         }
+        .tint(Color(uiColor: themeObserver.theme.accent))
     }
 
     @ContentBuilder

@@ -80,16 +80,22 @@ class MangaGridCell: UICollectionViewCell {
 
     func configure() {
         contentView.clipsToBounds = true
-        contentView.layer.cornerRadius = 5
-        contentView.layer.borderWidth = 1
-        contentView.layer.borderColor = UIColor.quaternarySystemFill.cgColor
+        contentView.layer.cornerCurve = .continuous
+        applyTheme()
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(themeDidChange),
+            name: .aidokuThemeDidChange,
+            object: nil
+        )
 
         imageView.image = UIImage(named: "MangaPlaceholder")
         imageView.contentMode = .scaleAspectFill
         contentView.addSubview(imageView)
 
         gradient.frame = bounds
-        gradient.locations = [0.6, 1]
+        gradient.locations = [0.45, 1]
         gradient.colors = [
             UIColor(white: 0, alpha: 0).cgColor,
             UIColor(white: 0, alpha: 0.7).cgColor
@@ -103,7 +109,7 @@ class MangaGridCell: UICollectionViewCell {
 
         titleLabel.textColor = .white
         titleLabel.numberOfLines = 2
-        titleLabel.font = .systemFont(ofSize: 15, weight: .medium)
+        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         contentView.addSubview(titleLabel)
 
         contentView.addSubview(badgeView)
@@ -177,6 +183,10 @@ class MangaGridCell: UICollectionViewCell {
     override func layoutSubviews() {
         super.layoutSubviews()
         gradient.frame = contentView.bounds
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     override func prepareForReuse() {
@@ -308,5 +318,25 @@ extension MangaGridCell {
                     }
             }
         }
+    }
+}
+
+// MARK: - Theme
+extension MangaGridCell {
+    /// Applies the current corner radius and cover border from the appearance settings.
+    func applyTheme() {
+        let theme = ThemeManager.shared.theme
+        let radius = theme.coverRadius
+        contentView.layer.cornerRadius = radius
+        contentView.layer.borderWidth = theme.showsCoverBorder ? 1 : 0
+        contentView.layer.borderColor = UIColor.quaternarySystemFill.cgColor
+        overlayView.layer.cornerRadius = radius
+        highlightView.layer.cornerRadius = radius
+        shadowOverlayView.layer.cornerRadius = radius
+        gradient.cornerRadius = radius
+    }
+
+    @objc func themeDidChange() {
+        applyTheme()
     }
 }

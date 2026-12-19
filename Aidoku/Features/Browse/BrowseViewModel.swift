@@ -97,7 +97,7 @@ class BrowseViewModel {
                 }
             }
 
-            unfilteredExternalSources = Array(sourceById.values)
+            unfilteredExternalSources = SourceBlocklist.filter(Array(sourceById.values))
 
             updateExternalInfo(using: sourceById)
             loadUpdates()

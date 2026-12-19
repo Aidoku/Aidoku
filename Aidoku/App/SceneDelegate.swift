@@ -20,18 +20,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         if let windowScene = scene as? UIWindowScene {
             let window = UIWindow(windowScene: windowScene)
-            window.rootViewController = TabBarController()
-            window.tintColor = .systemPink
-
-            if AppSettings.appearance.useSystemAppearance.get() {
-                window.overrideUserInterfaceStyle = .unspecified
-            } else {
-                if AppSettings.appearance.appearance.get() == 0 {
-                    window.overrideUserInterfaceStyle = .light
-                } else {
-                    window.overrideUserInterfaceStyle = .dark
-                }
-            }
+            window.rootViewController = MangaBeeShellController()
+            // applies the saved theme tint and light/dark preference
+            ThemeManager.shared.apply(to: window)
 
             self.window = window
             window.makeKeyAndVisible()
@@ -47,6 +38,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
                 incognitoBannerView.topAnchor.constraint(equalTo: window.topAnchor),
                 incognitoBannerView.bottomAnchor.constraint(equalTo: window.safeAreaLayoutGuide.topAnchor, constant: Self.bannerHeight)
             ])
+        }
+
+        Task {
+            await SourceManager.shared.removeBlockedSources()
         }
 
         if let url = connectionOptions.urlContexts.first?.url {

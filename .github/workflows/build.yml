@@ -1,0 +1,94 @@
+name: Build and release ipa
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(tr -d '[:space:]' < VERSION)
+          if [ -z "$version" ]; then
+            echo "VERSION file is empty or missing"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Aidoku.xcodeproj \
+            -scheme Aidoku \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/Aidoku.xcarchive \
+            archive \
+            MARKETING_VERSION=${{ steps.version.outputs.version }} \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} \
+            CODE_SIGN_IDENTITY= \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            -skipPackagePluginValidation > build.log 2>&1 \
+            || { grep -E "error:|BUILD FAILED|xcodebuild: error" build.log | head -40; tail -20 build.log; exit 1; }
+
+      - name: Package ipa
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p Payload
+          cp -r build/Aidoku.xcarchive/Products/Applications/Aidoku.app Payload/
+          zip -qry "Aidoku-$VERSION.ipa" Payload
+
+      - name: Upload ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aidoku-unsigned-ipa
+          path: Aidoku-${{ steps.version.outputs.version }}.ipa
+          if-no-files-found: error
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="v$VERSION"
+          awk -v heading="## $VERSION" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            if [ -s release-notes.md ]; then
+              gh release edit "$tag" --title "Aidoku $VERSION" --notes-file release-notes.md
+            fi
+          else
+            gh release create "$tag" \
+              --title "Aidoku $VERSION" \
+              --target "${{ github.sha }}" \
+              --latest \
+              --notes-file release-notes.md
+          fi
+
+          gh release upload "$tag" "Aidoku-$VERSION.ipa" --clobber
+
+      - name: Point latest at this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release view latest >/dev/null 2>&1 \
+            || gh release create latest --title "Latest build" --prerelease --notes "Rolling build of the newest commit on main."
+          gh release upload latest "Aidoku-$VERSION.ipa" --clobber
+          gh release edit latest --notes "Newest build of main: Aidoku $VERSION (commit ${{ github.sha }})."

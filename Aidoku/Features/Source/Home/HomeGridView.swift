@@ -21,6 +21,7 @@ struct HomeGridView: View {
     @State private var itemsPerRow: Int = 1
 
     @EnvironmentObject private var path: NavigationCoordinator
+    @ObservedObject private var themeObserver = ThemeObserver.shared
 
     static let spacing: CGFloat = OldMangaCollectionViewController.itemSpacing
 
@@ -66,6 +67,7 @@ struct HomeGridView: View {
             loadMoreView
         }
         .padding([.horizontal, .bottom])
+        .tint(Color(uiColor: themeObserver.theme.accent))
         .onAppear {
             updateItemsPerRow()
         }
@@ -89,6 +91,9 @@ struct HomeGridView: View {
             updateItemsPerRow()
         }
         .onReceive(NotificationCenter.default.publisher(for: .init(AppSettings.appearance.customLandscapeRows.key))) { _ in
+            updateItemsPerRow()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .aidokuThemeDidChange)) { _ in
             updateItemsPerRow()
         }
         .onChange(of: itemsPerRow) { newValue in
@@ -173,6 +178,12 @@ struct HomeGridView: View {
     }
 
     func updateItemsPerRow(width: CGFloat? = nil) {
+        // a known source keeps its own cover density while it is open
+        if AppSettings.appearance.layout.get() != .custom,
+           let sourceColumns = ThemeManager.shared.theme.sourceStyle?.columns {
+            itemsPerRow = sourceColumns
+            return
+        }
         itemsPerRow = OldMangaCollectionViewController.getGridItemsPerRow(
             containerWidth: width ?? containerWidth,
             isLandscape: Self.isLandscape,

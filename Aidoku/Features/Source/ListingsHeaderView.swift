@@ -16,6 +16,17 @@ struct ListingsHeaderView: View {
     @State private var error: Error?
     @State private var listingsLoaded: Bool = false
 
+    @ObservedObject private var themeObserver = ThemeObserver.shared
+
+    /// Chips take the shape the open site uses for its own navigation.
+    private var chipRadius: CGFloat {
+        themeObserver.theme.sourceStyle?.chipRadius ?? 100
+    }
+
+    private func chipTitle(_ option: String) -> String {
+        themeObserver.theme.sourceStyle?.sectionStyle == .rule ? option.uppercased() : option
+    }
+
     var body: some View {
         Group {
             if let error {
@@ -79,28 +90,27 @@ struct ListingsHeaderView: View {
                     Button {
                         selectedListing = offset
                     } label: {
-                        let label = Text(option)
+                        Text(chipTitle(option))
                             .padding(.horizontal, 13)
                             .padding(.vertical, 8)
-                            .font(.footnote.weight(.medium))
+                            .font(.footnote.weight(.semibold))
+                            .lineLimit(1)
                             .foregroundStyle(active ? Color.white : Color.primary)
-
-                        if #available(iOS 26.0, *) {
-                            label
-                                .glassEffect(active ? .regular.tint(.accentColor) : .regular)
-                        } else {
-                            label
-                                .background(
-                                    RoundedRectangle(cornerRadius: 100)
-                                        .fill(
-                                            Color(
-                                                uiColor: active
-                                                    ? .tintColor
-                                                    : .secondarySystemFill
-                                            )
-                                        )
-                                )
-                        }
+                            .background(
+                                RoundedRectangle(cornerRadius: chipRadius, style: .continuous)
+                                    .fill(
+                                        active
+                                            ? Color(uiColor: .tintColor)
+                                            : Color(uiColor: .secondarySystemFill)
+                                    )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: chipRadius, style: .continuous)
+                                    .stroke(
+                                        active ? Color.clear : Color(uiColor: .tertiarySystemFill),
+                                        lineWidth: 1
+                                    )
+                            )
                     }
                 }
             }

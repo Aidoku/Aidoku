@@ -382,6 +382,20 @@ class NewSourceViewController: UIViewController {
             // e.g. returned to search page after exiting manga page
             self.setNavigationBarOpaque(true)
         }
+
+        // while this source is open, look like its website
+        SourceThemeManager.shared.activate(sourceKey: source.id)
+        let theme = ThemeManager.shared.theme
+        view.backgroundColor = theme.canvas
+        searchOverlayView.backgroundColor = theme.canvas
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        // going back to the browse list restores the normal appearance
+        if isMovingFromParent || isBeingDismissed {
+            SourceThemeManager.shared.deactivate(sourceKey: source.id)
+        }
     }
 }
 
