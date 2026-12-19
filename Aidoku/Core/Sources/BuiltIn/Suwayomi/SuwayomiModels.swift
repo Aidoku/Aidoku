@@ -136,10 +136,27 @@ struct SuwayomiMangaUpdateResponse: Decodable, Sendable {
 
     struct DataContainer: Decodable, Sendable {
         let manga: SuwayomiMangaNode
-        let chapters: ChapterConnection
+        /// The manga's chapters, newest source order first (empty if not requested).
+        let chapters: [SuwayomiChapterNode]
+
+        private enum CodingKeys: String, CodingKey {
+            case manga
+        }
+
+        // nested chapters are faster to fetch but unordered, so sort them here
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            manga = try container.decode(SuwayomiMangaNode.self, forKey: .manga)
+            chapters = (try container.decode(MangaChapters.self, forKey: .manga).chapterList?.nodes ?? [])
+                .sorted { ($0.sourceOrder ?? .min) > ($1.sourceOrder ?? .min) }
+        }
     }
 
-    struct ChapterConnection: Decodable, Sendable {
+    private struct MangaChapters: Decodable, Sendable {
+        let chapterList: ChapterConnection?
+    }
+
+    private struct ChapterConnection: Decodable, Sendable {
         let nodes: [SuwayomiChapterNode]
     }
 }
