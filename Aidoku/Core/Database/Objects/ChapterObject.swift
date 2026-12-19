@@ -37,6 +37,27 @@ public class ChapterObject: NSManagedObject {
         }
     }
 
+    /// Whether `load` would change any stored value. Keep in sync with `load`.
+    func needsLoad(
+        from chapter: AidokuRunner.Chapter,
+        mangaId: MangaIdentifier,
+        sourceOrder: Int? = nil
+    ) -> Bool {
+        sourceId != mangaId.sourceKey
+            || self.mangaId != mangaId.mangaKey
+            || id != chapter.key
+            || title != chapter.title
+            || scanlator != chapter.scanlators.flatMap { $0.isEmpty ? nil : $0.joined(separator: ", ") }
+            || url != chapter.url?.absoluteString
+            || lang != (chapter.language ?? "")
+            || self.chapter?.floatValue != chapter.chapterNumber
+            || volume?.floatValue != chapter.volumeNumber
+            || dateUploaded != chapter.dateUploaded
+            || thumbnail != chapter.thumbnail
+            || locked != chapter.locked
+            || sourceOrder.map { self.sourceOrder != Int16($0) } ?? false
+    }
+
     func toChapter() -> Chapter {
         Chapter(
             sourceId: sourceId,
