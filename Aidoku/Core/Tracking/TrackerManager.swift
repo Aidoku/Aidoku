@@ -47,12 +47,19 @@ actor TrackerManager {
     struct TrackingState: Codable {
         var pendingPageUpdates: [PageTrackUpdate] = []
 
-        mutating func finishBatch(_ batch: [PageTrackUpdate], retries: [PageTrackUpdate: PageTrackUpdate]) {
+        @discardableResult
+        mutating func finishBatch(_ batch: [PageTrackUpdate], failures: Set<PageTrackUpdate>) -> [PageTrackUpdate] {
             let attempted = Set(batch)
+            var retries: [PageTrackUpdate] = []
             pendingPageUpdates = pendingPageUpdates.compactMap { update in
-                // A replacement queued while the network call was suspended still needs to be sent.
-                attempted.contains(update) ? retries[update] : update
+                guard attempted.contains(update) else { return update }
+                guard failures.contains(update) else { return nil }
+                var retry = update
+                retry.failCount += 1
+                retries.append(retry)
+                return retry
             }
+            return retries
         }
     }
     private var trackingState: TrackingState
@@ -692,7 +699,7 @@ extension TrackerManager {
             while true {
                 let batch = trackingState.pendingPageUpdates.filter { !deferredRetries.contains($0) }
                 guard !batch.isEmpty else { break }
-                var retries: [PageTrackUpdate: PageTrackUpdate] = [:]
+                var failures: Set<PageTrackUpdate> = []
 
                 for update in batch {
                     guard let tracker = TrackerManager.getTracker(id: update.trackerId) as? PageTracker else {
@@ -709,18 +716,16 @@ extension TrackerManager {
                         }
                     } catch {
                         LogManager.logger.error("Failed to set tracker progress (\(tracker.id)): \(error)")
-                        var retry = update
-                        retry.failCount += 1
-                        if retry.failCount >= 3 {
-                            LogManager.logger.warn("Removing failed page update after 3 attempts: \(retry)")
+                        if update.failCount >= 2 {
+                            LogManager.logger.warn("Removing failed page update after 3 attempts: \(update)")
                         } else {
-                            retries[update] = retry
+                            failures.insert(update)
                         }
                     }
                 }
 
-                trackingState.finishBatch(batch, retries: retries)
-                deferredRetries.formUnion(retries.values)
+                let retries = trackingState.finishBatch(batch, failures: failures)
+                deferredRetries.formUnion(retries)
                 savePageTrackingState()
             }
 

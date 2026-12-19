@@ -19,9 +19,9 @@ import Testing
         let newer = update(chapter: "1", page: 3)
         var state = TrackerManager.TrackingState(pendingPageUpdates: [other, newer])
 
-        state.finishBatch([sent], retries: [:])
+        state.finishBatch([sent], failures: [])
         #expect(state.pendingPageUpdates == [other, newer])
-        state.finishBatch([other, newer], retries: [:])
+        state.finishBatch([other, newer], failures: [])
         #expect(state.pendingPageUpdates.isEmpty)
     }
 
@@ -32,7 +32,8 @@ import Testing
         let retry = update(chapter: "2", page: 7, failures: 1)
         var state = TrackerManager.TrackingState(pendingPageUpdates: [failed, newer])
 
-        state.finishBatch([sent, failed], retries: [sent: update(chapter: "1", page: 2, failures: 1), failed: retry])
+        let retries = state.finishBatch([sent, failed], failures: [sent, failed])
+        #expect(retries == [retry])
         let persisted = try JSONEncoder().encode(state)
         let restored = try JSONDecoder().decode(TrackerManager.TrackingState.self, from: persisted)
         #expect(restored.pendingPageUpdates == [retry, newer])
