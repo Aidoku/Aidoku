@@ -117,7 +117,9 @@ private struct ClearNavigationBar: ViewModifier {
             content
                 .toolbarBackground(.hidden, for: .navigationBar)
                 .toolbarColorScheme(lightStatusBar ? .dark : nil, for: .navigationBar)
+#if !os(visionOS)
                 .scrollEdgeEffectHidden(true, for: .top)
+#endif
         } else if #available(iOS 16, *) {
             content
                 .toolbarBackground(.hidden, for: .navigationBar)

@@ -137,7 +137,9 @@ struct FilterListSheetView: View {
             }
         }
 
+#if !os(visionOS)
         ToolbarSpacer(.flexible, placement: .bottomBar)
+#endif
 
         if sourceKey != nil {
             ToolbarItem(placement: .bottomBar) {
