@@ -14,5 +14,8 @@ struct MangaGridButtonStyle: ButtonStyle {
                 (configuration.isPressed ? Color.black.opacity(0.5) : Color.clear)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             )
+#if os(visionOS)
+            .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 5, style: .continuous))
+#endif
     }
 }

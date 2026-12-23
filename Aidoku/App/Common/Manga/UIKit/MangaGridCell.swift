@@ -79,6 +79,9 @@ class MangaGridCell: UICollectionViewCell {
     }
 
     func configure() {
+#if os(visionOS)
+        hoverStyle = .init(shape: .rect(cornerRadius: 5))
+#endif
         contentView.clipsToBounds = true
         contentView.layer.cornerRadius = 5
         contentView.layer.borderWidth = 1

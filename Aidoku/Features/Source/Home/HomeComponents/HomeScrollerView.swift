@@ -165,6 +165,9 @@ struct HomeScrollerView: View {
                                     }
                                     .foregroundStyle(.primary)
                                     .buttonStyle(.borderless)
+#if os(visionOS)
+                                    .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 5, style: .continuous))
+#endif
 
                                     if pressAction != nil {
                                         button.simultaneousGesture(

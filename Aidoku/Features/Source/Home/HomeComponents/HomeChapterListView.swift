@@ -139,6 +139,9 @@ struct HomeChapterListView: View {
         .foregroundStyle(.primary)
         .multilineTextAlignment(.leading)
         .buttonStyle(.borderless)
+#if os(visionOS)
+        .contentShape(.hoverEffect, Rectangle())
+#endif
     }
 
     func loadBookmarked() async {
