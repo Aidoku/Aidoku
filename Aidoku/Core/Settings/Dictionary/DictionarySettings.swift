@@ -44,8 +44,12 @@ struct DictionarySettings: Sendable {
     let popupHeight = SettingsKey<Double>("Dictionary.popupHeight", default: 350)
 
     func isReaderDoubleTapDisabled(language: String?) -> Bool {
+#if os(visionOS)
+        return true
+#else
         UserDefaults.standard.bool(forKey: "Reader.disableDoubleTap")
             || (AppSettings.dictionary.lookupGesture.get() == .singleTap && isOCREnabled(language: language))
+#endif
     }
 
     func isReaderQuickActionsDisabled(language: String?) -> Bool {

@@ -253,6 +253,7 @@ extension ReaderSettingsView {
                         value: .toggle(.init())
                     )
                 )
+#if !os(visionOS)
                 if lookupGestureLocksDoubleTap {
                     SettingView(
                         setting: .init(
@@ -270,6 +271,7 @@ extension ReaderSettingsView {
                         )
                     )
                 }
+#endif
                 if lookupGestureLocksQuickActions {
                     SettingView(
                         setting: .init(

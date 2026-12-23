@@ -79,6 +79,9 @@ class ReaderViewController: BaseObservingViewController {
     private let longSqueezeThreshold: TimeInterval = 0.5
 
     private lazy var autoScrollButton: UIButton = {
+#if os(visionOS)
+        var configuration = UIButton.Configuration.bordered()
+#else
         var configuration = UIButton.Configuration.filled()
         if #available(iOS 26.0, *) {
             configuration = .glass()
@@ -87,6 +90,7 @@ class ReaderViewController: BaseObservingViewController {
             configuration.baseBackgroundColor = .secondarySystemBackground
             configuration.baseForegroundColor = .label
         }
+#endif
         configuration.cornerStyle = .capsule
         configuration.image = UIImage(systemName: "play.fill")
         configuration.contentInsets = .init(top: 10, leading: 10, bottom: 10, trailing: 10)
@@ -181,7 +185,7 @@ class ReaderViewController: BaseObservingViewController {
     }
 
     override func configure() {
-        node.backgroundColor = .systemBackground
+        node.backgroundColor = .readerSystemBackground
         navigationController?.navigationBar.prefersLargeTitles = false
 
         // navbar buttons
@@ -284,7 +288,7 @@ class ReaderViewController: BaseObservingViewController {
         setReadingMode(UserDefaults.standard.string(forKey: readingModeKey))
 
         // set up apple pencil squeeze handler
-        if #available(iOS 17.5, *) {
+        if #available(iOS 17.5, visionOS 26.2, *) {
             let pencilInteraction = UIPencilInteraction(delegate: self)
             view.addInteraction(pencilInteraction)
         }
@@ -1205,6 +1209,9 @@ extension ReaderViewController: @MainActor ReaderHoldingDelegate {
         let singleTapLookupEnabled = isDictionarySingleTapLookupActiveForCurrentChapter
         configureNavigationBarDismissTapGesture(enabled: singleTapLookupEnabled)
 
+#if os(visionOS)
+        barToggleSecondaryTapGesture = nil
+#else
         if !singleTapLookupEnabled, !UserDefaults.standard.bool(forKey: "Reader.disableDoubleTap") {
             let doubleTap = UITapGestureRecognizer(
                 target: self,
@@ -1218,6 +1225,7 @@ extension ReaderViewController: @MainActor ReaderHoldingDelegate {
         } else {
             barToggleSecondaryTapGesture = nil
         }
+#endif
 
         view.addGestureRecognizer(tap)
         barToggleTapGesture = tap
@@ -1458,7 +1466,7 @@ extension ReaderViewController {
 
 // MARK: - Apple Pencil Squeeze
 extension ReaderViewController: UIPencilInteractionDelegate {
-    @available(iOS 17.5, *)
+    @available(iOS 17.5, visionOS 26.2, *)
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
         // if pencil squeezing is disabled globally, ignore interaction (hig)
         guard UIPencilInteraction.preferredSqueezeAction != .ignore else { return }
@@ -1581,7 +1589,9 @@ extension ReaderViewController {
 
         UIView.animate(withDuration: CATransaction.animationDuration()) {
             self.statusBarHidden = false
+#if !os(visionOS)
             self.setNeedsStatusBarAppearanceUpdate()
+#endif
             self.setNeedsUpdateOfHomeIndicatorAutoHidden()
         } completion: { _ in
             NotificationCenter.default.post(name: .readerShowingBars, object: nil)
@@ -1607,7 +1617,7 @@ extension ReaderViewController {
                     (navigationController.value(forKey: "_floatingBarContainerView") as? UIView)?.alpha = 1
                 }
                 self.node.backgroundColor = if AppSettings.appearance.useSystemAppearance.get() {
-                    .systemBackground
+                    .readerSystemBackground
                 } else {
                     if AppSettings.appearance.appearance.get() == 0 {
                         .white
@@ -1625,7 +1635,9 @@ extension ReaderViewController {
 
         UIView.animate(withDuration: CATransaction.animationDuration()) {
             self.statusBarHidden = true
+#if !os(visionOS)
             self.setNeedsStatusBarAppearanceUpdate()
+#endif
             self.setNeedsUpdateOfHomeIndicatorAutoHidden()
         } completion: { _ in
             NotificationCenter.default.post(name: .readerHidingBars, object: nil)
@@ -1640,7 +1652,7 @@ extension ReaderViewController {
 
                 self.node.backgroundColor = switch UserDefaults.standard.string(forKey: "Reader.backgroundColor") {
                     case "system":
-                        .systemBackground
+                        .readerSystemBackground
                     case "white":
                         .white
                     default:
@@ -1689,6 +1701,15 @@ extension ReaderViewController: UIGestureRecognizerDelegate {
         }
         return true
     }
+
+#if os(visionOS)
+    func gestureRecognizer(
+        _ gestureRecognizer: UIGestureRecognizer,
+        shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+        gestureRecognizer === barToggleTapGesture
+    }
+#endif
 }
 
 // MARK: - Keyboard Shortcuts
@@ -1766,5 +1787,15 @@ extension ReaderViewController {
             reader?.setChapter(previousChaoter, startPage: 1)
             setChapter(previousChaoter)
         }
+    }
+}
+
+private extension UIColor {
+    static var readerSystemBackground: UIColor {
+#if os(visionOS)
+        .clear
+#else
+        .systemBackground
+#endif
     }
 }
