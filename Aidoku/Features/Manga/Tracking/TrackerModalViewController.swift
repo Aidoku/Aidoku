@@ -40,7 +40,7 @@ class TrackerModalViewController: MiniModalViewController {
 
         swiftuiViewController.view.translatesAutoresizingMaskIntoConstraints = false
 
-        let screenHeightConstraint = scrollView.heightAnchor.constraint(lessThanOrEqualToConstant: UIScreen.main.bounds.height - 64)
+        let screenHeightConstraint = scrollView.heightAnchor.constraint(lessThanOrEqualToConstant: UIApplication.shared.keyWindowBounds.height - 64)
         screenHeightConstraint.priority = .defaultHigh
 
         let hostingHeightConstraint = scrollView.heightAnchor.constraint(equalTo: swiftuiViewController.view.heightAnchor, constant: 20)

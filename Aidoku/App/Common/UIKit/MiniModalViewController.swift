@@ -32,7 +32,7 @@ class MiniModalViewController: UIViewController {
     let scrollView = UIScrollView()
 
     let maxDimmedAlpha: CGFloat = 0.6
-    var maxHeight: CGFloat = UIScreen.main.bounds.height - 64 - 30
+    var maxHeight: CGFloat = UIApplication.shared.keyWindowBounds.height - 64 - 30
 
     var containerViewMaxHeightConstraint: NSLayoutConstraint?
     var containerViewHeightConstraint: NSLayoutConstraint?
@@ -98,7 +98,7 @@ class MiniModalViewController: UIViewController {
         super.viewWillTransition(to: size, with: coordinator)
 
         coordinator.animate(alongsideTransition: { _ in
-            self.maxHeight = UIScreen.main.bounds.height - 64 - 30
+            self.maxHeight = UIApplication.shared.keyWindowBounds.height - 64 - 30
             self.containerViewMaxHeightConstraint?.constant = self.maxHeight
             self.containerView.layoutIfNeeded()
         })

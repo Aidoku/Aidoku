@@ -11,7 +11,7 @@ import UIKit
 struct DownsampleProcessor: ImageProcessing {
     private let size: CGSize
     @MainActor
-    let scaleFactor = UIScreen.main.scale
+    let scaleFactor = UITraitCollection.current.displayScale
 
     @MainActor
     init(size: CGSize) {

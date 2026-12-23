@@ -481,7 +481,7 @@ extension NewSourceViewController {
         searchViewController.view.removeFromSuperview()
         searchViewController.view.translatesAutoresizingMaskIntoConstraints = true
 
-        searchViewController.view.frame = UIScreen.main.bounds
+        searchViewController.view.frame = UIApplication.shared.keyWindowBounds
         searchViewController.view.transform = .identity.translatedBy(x: 0, y: view.safeAreaInsets.top)
 
         // scroll view frame changes automatically, so make sure it doesn't clip in the wrong place
