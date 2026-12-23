@@ -156,7 +156,9 @@ struct BackupsView: View {
             autoBackupButton
         }
 
+#if !os(visionOS)
         ToolbarSpacer(placement: .topBarTrailing)
+#endif
 
         ToolbarItem(placement: .topBarTrailing) {
             createBackupButton

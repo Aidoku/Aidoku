@@ -43,7 +43,7 @@ actor DownloadQueue {
 
         guard !queue.isEmpty else { return }
 
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(visionOS)
         if
             bgTask == nil,
             #available(iOS 26.0, *),
@@ -99,6 +99,7 @@ actor DownloadQueue {
     func pause() async {
         paused = true
 
+#if !os(visionOS)
         if #available(iOS 26.0, *) {
             if let task = bgTask as? BGContinuedProcessingTask {
                 task.updateTitle(
@@ -107,6 +108,7 @@ actor DownloadQueue {
                 )
             }
         }
+#endif
 
         await withTaskGroup(of: Void.self) { group in
             for task in tasks.values {
@@ -254,7 +256,7 @@ extension DownloadQueue {
         bgTask?.progress.totalUnitCount = Int64(totalDownloads)
     }
 
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(visionOS)
     @available(iOS 26.0, *)
     private func register() async {
         guard !registeredTask else { return }
@@ -336,6 +338,7 @@ extension DownloadQueue: DownloadTaskDelegate {
         completedDownloads += 1
         bgTask?.progress.completedUnitCount = Int64(completedDownloads)
 
+#if !os(visionOS)
         if #available(iOS 26.0, *) {
             if !paused, let task = bgTask as? BGContinuedProcessingTask {
                 task.updateTitle(
@@ -344,6 +347,7 @@ extension DownloadQueue: DownloadTaskDelegate {
                 )
             }
         }
+#endif
     }
 
     func downloadProgressChanged(download: Download) async {

@@ -412,6 +412,9 @@ struct MangaDetailsHeaderView: View {
                     }
                 }
                 .padding(.horizontal, 20)
+#if os(visionOS)
+                .buttonStyle(.plain)
+#endif
             }
             .padding(.bottom, 16)
         }
@@ -520,8 +523,12 @@ private struct TagView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 5)
             .textSelection(.enabled)
+#if os(visionOS)
+            .glassFill(in: Capsule())
+#else
             .background(Color(UIColor.tertiarySystemFill))
             .clipShape(RoundedRectangle(cornerRadius: 100))
+#endif
     }
 }
 
@@ -543,8 +550,12 @@ private struct MangaActionButtonStyle: ButtonStyle {
             .opacity(configuration.isPressed ? 0.4 : 1)
             .font(.system(size: 16, weight: .semibold))
             .frame(width: 40, height: 32)
+#if os(visionOS)
+            .glassFill(highlighted: selected, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+#else
             .background(selected ? Color.accentColor : Color(UIColor.secondarySystemFill))
             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+#endif
     }
 }
 

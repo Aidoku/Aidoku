@@ -243,6 +243,9 @@ struct HomeListView: View {
             }
             .foregroundStyle(.primary)
             .buttonStyle(.borderless)
+#if os(visionOS)
+            .contentShape(.hoverEffect, Rectangle())
+#endif
         }
     }
 

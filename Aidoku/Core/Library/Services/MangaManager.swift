@@ -393,7 +393,7 @@ extension MangaManager {
         targetCategory = category
         self.skipReachabilityCheck = skipReachabilityCheck
 
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(visionOS)
         if #available(iOS 26.0, *), AppSettings.library.backgroundRefresh.get(), !ProcessInfo.processInfo.isMacCatalystApp {
             let request = BGContinuedProcessingTaskRequest(
                 identifier: Self.taskIdentifier,
@@ -439,12 +439,14 @@ extension MangaManager {
                             tabController?.setLibraryRefreshProgress(Float(progress.fractionCompleted))
                             task?.progress.totalUnitCount = progress.totalUnitCount
                             task?.progress.completedUnitCount = progress.completedUnitCount
+#if !os(visionOS)
                             if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {
                                 task.updateTitle(
                                     NSLocalizedString("REFRESHING_LIBRARY"),
                                     subtitle: String(format: NSLocalizedString("%i_OF_%i"), progress.completedUnitCount, progress.totalUnitCount)
                                 )
                             }
+#endif
                         }
                     }
                 )

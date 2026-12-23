@@ -390,6 +390,13 @@ struct PopupView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if #available(iOS 26.0, *), !userConfig.popupDisableTransparency {
+#if os(visionOS)
+                if let selectionData, let layout, !content.isEmpty {
+                    popupContent(selectionData: selectionData, layout: layout)
+                        .glassBackgroundEffect(in: .rect(cornerRadius: 8))
+                        .position(layout.position)
+                }
+#else
                 GlassEffectContainer {
                     if let selectionData, let layout, !content.isEmpty {
                         popupContent(selectionData: selectionData, layout: layout)
@@ -397,6 +404,7 @@ struct PopupView: View {
                             .position(layout.position)
                     }
                 }
+#endif
             } else {
                 Group {
                     if let selectionData, let layout, !content.isEmpty {

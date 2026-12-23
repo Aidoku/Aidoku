@@ -40,7 +40,12 @@ struct YearInReviewOpenCell: View {
     struct HighlightButtonStyle: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
+#if os(visionOS)
+                .background(configuration.isPressed ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear))
+                .contentShape(.hoverEffect, Rectangle())
+#else
                 .background(configuration.isPressed ? Color(uiColor: .systemGray4) : Color.clear)
+#endif
         }
     }
 

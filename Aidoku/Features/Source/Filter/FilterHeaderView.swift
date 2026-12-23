@@ -94,6 +94,10 @@ struct FilterHeaderView: View {
             }
             .padding(.horizontal)
             .animation(.easeInOut, value: enabledFilters)
+#if os(visionOS)
+            .buttonStyle(.plain)
+            .menuStyle(.button)
+#endif
         }
         .scrollClipDisabledPlease()
         .animation(.default, value: sortedFilters)
@@ -132,11 +136,15 @@ struct FilterHeaderView: View {
             .font(.caption.weight(.medium))
 
             if #available(iOS 26.0, *) {
+#if os(visionOS)
+                label.glassFill(in: enabledFilters.isEmpty ? AnyShape(Circle()) : AnyShape(Capsule()))
+#else
                 if enabledFilters.isEmpty {
                     label.glassEffect(.regular, in: .circle)
                 } else {
                     label.glassEffect(.regular, in: .capsule)
                 }
+#endif
             } else {
                 label
                     .background(

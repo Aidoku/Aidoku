@@ -655,7 +655,9 @@ extension MangaView {
                 toolbarMarkMenu
             }
 
+#if !os(visionOS)
             ToolbarSpacer(.flexible, placement: .bottomBar)
+#endif
 
             if !viewModel.manga.isLocal() {
                 ToolbarItem(placement: .bottomBar) {

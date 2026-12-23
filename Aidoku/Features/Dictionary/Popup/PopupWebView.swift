@@ -237,7 +237,9 @@ struct PopupWebView: UIViewRepresentable {
         webView.backgroundColor = .clear
         webView.scrollView.isScrollEnabled = isScrollEnabled
         webView.scrollView.bounces = scrollViewBounces
+#if !os(visionOS)
         webView.scrollView.keyboardDismissMode = .onDrag
+#endif
         webView.scrollView.showsHorizontalScrollIndicator = false
         webView.scrollView.delegate = context.coordinator
         webView.navigationDelegate = context.coordinator

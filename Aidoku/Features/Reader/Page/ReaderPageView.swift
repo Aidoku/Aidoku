@@ -152,7 +152,7 @@ extension ReaderPageView {
                     image = CropBordersProcessor().process(image) ?? image
                 }
                 if UserDefaults.standard.bool(forKey: "Reader.downsampleImages") {
-                    image = DownsampleProcessor(width: UIScreen.main.bounds.width).process(image) ?? image
+                    image = DownsampleProcessor(width: UIApplication.shared.keyWindowBounds.width).process(image) ?? image
                 } else if UserDefaults.standard.bool(forKey: "Reader.upscaleImages") {
                     image = UpscaleProcessor().process(image) ?? image
                 }
@@ -205,7 +205,7 @@ extension ReaderPageView {
             processors.append(CropBordersProcessor())
         }
         if UserDefaults.standard.bool(forKey: "Reader.downsampleImages") {
-            processors.append(DownsampleProcessor(width: UIScreen.main.bounds.width))
+            processors.append(DownsampleProcessor(width: UIApplication.shared.keyWindowBounds.width))
         } else if UserDefaults.standard.bool(forKey: "Reader.upscaleImages") {
             processors.append(UpscaleProcessor())
         }
@@ -350,7 +350,7 @@ extension ReaderPageView {
                 }
             }
             if UserDefaults.standard.bool(forKey: "Reader.downsampleImages") {
-                let processor = await DownsampleProcessor(width: UIScreen.main.bounds.width)
+                let processor = await DownsampleProcessor(width: UIApplication.shared.keyWindowBounds.width)
                 if let processedImage = processor.process(image) {
                     image = processedImage
                 }
@@ -409,7 +409,7 @@ extension ReaderPageView {
 
         if
             case let height = imageView.image!.size.height * (bounds.width / imageView.image!.size.width),
-            height > bounds.height || UIScreen.main.bounds.width > UIScreen.main.bounds.height // fix for double pages
+            height > bounds.height || UIApplication.shared.keyWindowBounds.width > UIApplication.shared.keyWindowBounds.height // fix for double pages
         {
             // max height, variable width
             let multiplier = imageView.image!.size.width / imageView.image!.size.height

@@ -122,19 +122,27 @@ extension View {
     }
 
     func scrollDismissesKeyboardInteractively() -> some View {
+#if os(visionOS)
+        return self
+#else
         if #available(iOS 16.0, *) {
             return self.scrollDismissesKeyboard(.interactively)
         } else {
             return self
         }
+#endif
     }
 
     func scrollDismissesKeyboardImmediately() -> some View {
+#if os(visionOS)
+        return self
+#else
         if #available(iOS 16.0, *) {
             return self.scrollDismissesKeyboard(.immediately)
         } else {
             return self
         }
+#endif
     }
 
     func contentMarginsPlease(
@@ -340,3 +348,12 @@ extension View {
         }
     }
 }
+
+#if os(visionOS)
+extension View {
+    func glassFill<S: Shape>(highlighted: Bool = false, in shape: S) -> some View {
+        background(highlighted ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.tertiary), in: shape)
+            .contentShape(.hoverEffect, shape)
+    }
+}
+#endif

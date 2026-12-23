@@ -33,7 +33,9 @@ class SourceInfoViewController: SettingsTableViewController {
 
         tableView.sectionHeaderTopPadding = 0
         tableView.delaysContentTouches = false
+#if !os(visionOS)
         tableView.keyboardDismissMode = .onDrag
+#endif
 
         guard let source = source else { return }
         let headerView = SourceInfoHeaderView(source: source)

@@ -53,6 +53,9 @@ struct FilterLabelView: View {
         .padding(.vertical, hasBadge ? 6 : 8)
         .font(.caption.weight(.medium))
 
+#if os(visionOS)
+        label.glassFill(highlighted: highlighted, in: Capsule())
+#else
         if #available(iOS 26.0, *) {
             label
                 .glassEffect(
@@ -73,5 +76,6 @@ struct FilterLabelView: View {
                         .opacity(highlighted && colorScheme == .light ? 0.1 : 1)
                 )
         }
+#endif
     }
 }

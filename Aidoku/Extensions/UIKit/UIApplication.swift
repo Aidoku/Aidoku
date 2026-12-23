@@ -15,6 +15,10 @@ extension UIApplication {
             .keyWindow
     }
 
+    var keyWindowBounds: CGRect {
+        firstKeyWindow?.bounds ?? .zero
+    }
+
     var appDelegate: AppDelegate? {
         delegate as? AppDelegate
     }

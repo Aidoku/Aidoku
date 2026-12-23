@@ -16,6 +16,10 @@ struct ListButtonStyle: ButtonStyle {
             .padding(.vertical, 12)
             .padding(.horizontal)
             .frame(maxWidth: .infinity, alignment: .leading)
+#if os(visionOS)
+            .background(configuration.isPressed ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear))
+            .contentShape(.hoverEffect, Rectangle())
+#else
             .background(
                 Group {
                     if configuration.isPressed {
@@ -27,6 +31,7 @@ struct ListButtonStyle: ButtonStyle {
                     }
                 }
             )
+#endif
             .contentShape(Rectangle())
         if tint {
             label.foregroundStyle(.tint)

@@ -93,7 +93,9 @@ struct MigrateSelectSeriesView: View {
     var toolbarContentiOS26: some ToolbarContent {
         commonToolbarContent
 
+#if !os(visionOS)
         ToolbarSpacer(.flexible, placement: .bottomBar)
+#endif
 
         ToolbarItem(placement: .bottomBar) {
             selectAllButton

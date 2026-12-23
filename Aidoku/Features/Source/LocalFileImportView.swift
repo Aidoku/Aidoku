@@ -677,12 +677,17 @@ extension LocalFileImportView.ContentView {
     private struct HighlightButtonStyle: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label
+#if os(visionOS)
+                .background(configuration.isPressed ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 10))
+                .contentShape(.hoverEffect, .rect(cornerRadius: 10))
+#else
                 .background {
                     if configuration.isPressed {
                         RoundedRectangle(cornerRadius: 10)
                             .fill(Color(uiColor: .systemGray4))
                     }
                 }
+#endif
         }
     }
 }

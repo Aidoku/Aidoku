@@ -385,7 +385,7 @@ extension OldMangaCollectionViewController {
         let itemsPerRow = if usesListLayout {
             1
         } else {
-            if UIScreen.main.bounds.width > UIScreen.main.bounds.height {
+            if UIApplication.shared.keyWindowBounds.width > UIApplication.shared.keyWindowBounds.height {
                 AppSettings.appearance.customLandscapeRows.get()
             } else {
                 AppSettings.appearance.customPortraitRows.get()

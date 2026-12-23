@@ -41,7 +41,7 @@ struct UpscaleProcessor: ImageProcessing {
                 LogManager.logger.error("Upscaling model failed to process image")
                 return image
             }
-            return await PlatformImage(cgImage: output, scale: UIScreen.main.scale, orientation: image.imageOrientation)
+            return PlatformImage(cgImage: output, scale: UITraitCollection.current.displayScale, orientation: image.imageOrientation)
         }.get()
     }
 

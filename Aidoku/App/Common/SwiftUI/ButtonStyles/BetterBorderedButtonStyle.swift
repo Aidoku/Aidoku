@@ -24,8 +24,13 @@ struct BetterBorderedButtonStyle: ButtonStyle {
         }
         .padding(EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12))
         .foregroundStyle(foregroundColor)
+#if os(visionOS)
+        .glassFill(in: RoundedRectangle(cornerRadius: 8))
+        .opacity(configuration.isPressed ? 0.75 : 1)
+#else
         .background(Color(uiColor: .tertiarySystemFill).opacity(backgroundOpacity))
         .clipShape(RoundedRectangle(cornerRadius: 8))
+#endif
     }
 }
 

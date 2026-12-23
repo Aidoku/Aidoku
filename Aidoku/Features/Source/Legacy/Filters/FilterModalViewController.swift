@@ -26,7 +26,7 @@ class FilterModalViewController: MiniModalViewController {
     let bottomInset = UIApplication.shared.firstKeyWindow?.safeAreaInsets.bottom ?? 0
 
     lazy var scrollViewUpperHeightConstraint: NSLayoutConstraint = {
-        let constraint = scrollView.heightAnchor.constraint(lessThanOrEqualToConstant: UIScreen.main.bounds.height - 64)
+        let constraint = scrollView.heightAnchor.constraint(lessThanOrEqualToConstant: UIApplication.shared.keyWindowBounds.height - 64)
         constraint.priority = .defaultHigh
         return constraint
     }()
@@ -115,7 +115,7 @@ class FilterModalViewController: MiniModalViewController {
         super.viewWillTransition(to: size, with: coordinator)
 
         coordinator.animate(alongsideTransition: nil) { _ in
-            self.scrollViewUpperHeightConstraint.constant = UIScreen.main.bounds.height - 64
+            self.scrollViewUpperHeightConstraint.constant = UIApplication.shared.keyWindowBounds.height - 64
             self.updateContentSize()
         }
     }

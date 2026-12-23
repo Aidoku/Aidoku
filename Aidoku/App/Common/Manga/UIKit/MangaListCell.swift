@@ -105,6 +105,9 @@ class MangaListCell: UICollectionViewCell {
     }
 
     private func configure() {
+#if os(visionOS)
+        hoverStyle = .init(shape: .rect)
+#endif
         selectionView.isHidden = true // not editing by default
 
         coverImageView.addSubview(bookmarkImageView)

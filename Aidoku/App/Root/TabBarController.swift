@@ -116,7 +116,9 @@ class TabBarController: UITabBarController {
             let searchTab = UISearchTab { _ in
                 searchViewController
             }
+#if !os(visionOS)
             searchTab.automaticallyActivatesSearch = true
+#endif
             let fixedTabs = [
                 UITab(
                     title: NSLocalizedString("LIBRARY"),
@@ -239,7 +241,9 @@ extension TabBarController {
         libraryProgressView.setProgress(value: 0, withAnimation: false)
 
         if #available(iOS 26.0, *) {
+#if !os(visionOS)
             setBottomAccessory(.init(contentView: libraryRefreshAccessory), animated: true)
+#endif
         } else {
             libraryRefreshAccessory.layer.opacity = 0
             view.insertSubview(libraryRefreshAccessory, belowSubview: tabBar)
@@ -255,7 +259,9 @@ extension TabBarController {
 
     func hideAccessoryView() {
         if #available(iOS 26.0, *) {
+#if !os(visionOS)
             setBottomAccessory(nil, animated: true)
+#endif
         } else {
             UIView.animate(withDuration: 0.5) {
                 self.libraryRefreshAccessory.layer.opacity = 0

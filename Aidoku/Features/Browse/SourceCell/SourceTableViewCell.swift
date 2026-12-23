@@ -58,6 +58,9 @@ class SourceTableViewCell: UITableViewCell {
     }
 
     func configure() {
+#if os(visionOS)
+        hoverStyle = .init(shape: .rect)
+#endif
         // TODO: use contentConfiguration
         backgroundColor = .systemBackground
         accessoryType = .disclosureIndicator

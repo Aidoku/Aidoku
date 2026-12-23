@@ -149,8 +149,8 @@ class CarouselScreenSizingCollectionViewLayout: UICollectionViewFlowLayout {
         self.itemHeight = itemHeight
         super.init()
         itemSize = CGSize(
-            width: itemWidth ?? UIScreen.main.bounds.size.width,
-            height: itemHeight ?? UIScreen.main.bounds.size.height
+            width: itemWidth ?? UIApplication.shared.keyWindowBounds.size.width,
+            height: itemHeight ?? UIApplication.shared.keyWindowBounds.size.height
         )
     }
 
@@ -164,7 +164,7 @@ class CarouselScreenSizingCollectionViewLayout: UICollectionViewFlowLayout {
                 return width
             } else {
                 guard let window = UIApplication.shared.firstKeyWindow else {
-                    return UIScreen.main.bounds.width
+                    return 0
                 }
                 let leftPadding = window.safeAreaInsets.left
                 let rightPadding = window.safeAreaInsets.right
@@ -176,7 +176,7 @@ class CarouselScreenSizingCollectionViewLayout: UICollectionViewFlowLayout {
                 return height
             } else {
                 guard let window = UIApplication.shared.firstKeyWindow else {
-                    return UIScreen.main.bounds.height
+                    return 0
                 }
                 let topPadding = window.safeAreaInsets.top
                 let bottomPadding = window.safeAreaInsets.bottom

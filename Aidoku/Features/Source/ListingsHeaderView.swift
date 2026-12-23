@@ -76,6 +76,11 @@ struct ListingsHeaderView: View {
                 ForEach(options.indices, id: \.self) { offset in
                     let option = options[offset]
                     let active = selectedListing == offset
+#if os(visionOS)
+                    Toggle(option, isOn: .init(get: { active }, set: { _ in selectedListing = offset }))
+                        .toggleStyle(.button)
+                        .buttonBorderShape(.capsule)
+#else
                     Button {
                         selectedListing = offset
                     } label: {
@@ -102,6 +107,7 @@ struct ListingsHeaderView: View {
                                 )
                         }
                     }
+#endif
                 }
             }
             .padding(.horizontal)

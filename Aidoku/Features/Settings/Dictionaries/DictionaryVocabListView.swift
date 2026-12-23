@@ -110,6 +110,9 @@ struct DictionaryVocabListView: View {
             $0.searchable(text: $searchText)
         }
         .modifier {
+#if os(visionOS)
+            $0
+#else
             if #available(iOS 26.0, *), !entries.isEmpty {
                 $0.navigationSubtitle({
                     if entries.count == 1 {
@@ -121,6 +124,7 @@ struct DictionaryVocabListView: View {
             } else {
                 $0
             }
+#endif
         }
         .sheet(item: $selectedEntry) { entry in
             DictionaryVocabDetailsView(entry: entry)

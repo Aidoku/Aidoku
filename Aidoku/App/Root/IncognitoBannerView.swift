@@ -51,6 +51,12 @@ class IncognitoBannerView: UIView {
         stackView.addArrangedSubview(iconView)
         stackView.addArrangedSubview(textLabel)
         addSubview(stackView)
+#if os(visionOS)
+        isHidden = !AppSettings.general.incognitoMode.get()
+        NotificationCenter.default.addObserver(forName: .init(AppSettings.general.incognitoMode.key), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.isHidden = !AppSettings.general.incognitoMode.get() }
+        }
+#endif
     }
 
     func constrain() {
