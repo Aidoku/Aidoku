@@ -35,6 +35,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
             self.window = window
             window.makeKeyAndVisible()
+#if os(visionOS)
+            windowScene.requestGeometryUpdate(.Vision(minimumSize: CGSize(width: 800, height: 600)))
+#endif
 
             let incognitoBannerView = IncognitoBannerView()
             self.incognitoBannerView = incognitoBannerView
