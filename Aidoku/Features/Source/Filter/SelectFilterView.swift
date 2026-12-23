@@ -230,7 +230,11 @@ private struct SelectButtonStyle: ButtonStyle {
         .padding(.vertical, 5)
         .padding(.horizontal, 12)
         .foregroundStyle(foregroundColor.opacity(configuration.isPressed ? 0.7 : 1))
+#if os(visionOS)
+        .glassFill(highlighted: selected, in: RoundedRectangle(cornerRadius: 8))
+#else
         .background(backgroundColor)
         .clipShape(RoundedRectangle(cornerRadius: 8))
+#endif
     }
 }

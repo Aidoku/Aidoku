@@ -348,3 +348,12 @@ extension View {
         }
     }
 }
+
+#if os(visionOS)
+extension View {
+    func glassFill<S: Shape>(highlighted: Bool = false, in shape: S) -> some View {
+        background(highlighted ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.tertiary), in: shape)
+            .contentShape(.hoverEffect, shape)
+    }
+}
+#endif
