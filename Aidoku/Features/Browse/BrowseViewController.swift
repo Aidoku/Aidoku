@@ -71,7 +71,9 @@ class BrowseViewController: BaseTableViewController {
         tableView.sectionFooterHeight = 8
         tableView.separatorStyle = .none
         tableView.backgroundColor = .systemBackground
+#if !os(visionOS)
         tableView.keyboardDismissMode = .onDrag
+#endif
         tableView.allowsMultipleSelectionDuringEditing = true
 
         refreshControl.addTarget(self, action: #selector(refreshSourceLists(_:)), for: .valueChanged)
@@ -656,9 +658,11 @@ extension BrowseViewController {
                 action: #selector(openAddSourcePage)
             )
             addSourceBarButton.title = NSLocalizedString("ADD_SOURCE")
+#if !os(visionOS)
             if #available(iOS 26.0, *) {
                 addSourceBarButton.sharesBackground = false
             }
+#endif
 
             let migrateSourcesBarButton = UIBarButtonItem(
                 image: UIImage(systemName: "arrow.left.arrow.right"),
@@ -667,9 +671,11 @@ extension BrowseViewController {
                 action: #selector(openMigrateSourcePage)
             )
             migrateSourcesBarButton.title = NSLocalizedString("MIGRATE_SOURCES")
+#if !os(visionOS)
             if #available(iOS 26.0, *) {
                 migrateSourcesBarButton.sharesBackground = false
             }
+#endif
 
             navigationItem.rightBarButtonItems = [
                 addSourceBarButton,

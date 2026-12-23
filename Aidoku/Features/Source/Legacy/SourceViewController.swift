@@ -43,7 +43,9 @@ class SourceViewController: OldMangaCollectionViewController {
             navigationItem.hidesSearchBarWhenScrolling = false
         }
 
+#if !os(visionOS)
         collectionView.keyboardDismissMode = .onDrag
+#endif
 
         if source.titleSearchable {
             let searchController = UISearchController(searchResultsController: nil)

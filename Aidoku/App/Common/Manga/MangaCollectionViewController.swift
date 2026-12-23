@@ -59,7 +59,9 @@ class MangaCollectionViewController: BaseCollectionViewController {
             bottom: 10,
             right: 0
         )
+#if !os(visionOS)
         collectionView.keyboardDismissMode = .onDrag
+#endif
 
         // pull to refresh
         refreshControl.addTarget(self, action: #selector(refresh(_:)), for: .valueChanged)

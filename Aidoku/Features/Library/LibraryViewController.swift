@@ -45,9 +45,11 @@ class LibraryViewController: OldMangaCollectionViewController {
             action: action
         )
         item.title = NSLocalizedString(titleKey)
+#if !os(visionOS)
         if #available(iOS 26.0, *), !sharesBackground {
             item.sharesBackground = false
         }
+#endif
         return item
     }
 
@@ -113,7 +115,9 @@ class LibraryViewController: OldMangaCollectionViewController {
         navigationController?.navigationBar.prefersLargeTitles = true
         navigationItem.hidesSearchBarWhenScrolling = false
 
+#if !os(visionOS)
         collectionView.keyboardDismissMode = .onDrag
+#endif
 
         // search controller
         let searchController = UISearchController(searchResultsController: nil)
@@ -1309,11 +1313,13 @@ extension LibraryViewController {
             } else if let cell = cell as? MangaListCell {
                 cell.setSelected(true)
             }
+#if !os(visionOS)
             if #available(iOS 17.5, *) {
                 UISelectionFeedbackGenerator().selectionChanged(at: cell.center)
             } else {
                 UISelectionFeedbackGenerator().selectionChanged()
             }
+#endif
             updateNavbarItems()
             updateToolbar()
             return

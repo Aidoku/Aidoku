@@ -11,10 +11,12 @@ import UIKit
 class ReaderToolbarView: UIView {
     var currentPageValue: Int? {
         didSet {
+#if !os(visionOS)
             if oldValue != currentPageValue {
                 let feedbackGenerator = UISelectionFeedbackGenerator()
                 feedbackGenerator.selectionChanged()
             }
+#endif
         }
     }
     var currentPage: Int? {
