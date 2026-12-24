@@ -23,6 +23,13 @@ class TabBarController: UITabBarController {
     private let searchController = SearchViewController()
 
     private lazy var libraryProgressView = CircularProgressView(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
+    private var libraryRefreshActive = false
+    private var libraryRefreshAccessoryVisible = false
+
+    @available(iOS 26.0, *)
+    private var libraryRefreshBottomAccessory: UITabAccessory {
+        UITabAccessory(contentView: libraryRefreshAccessory)
+    }
 
     private lazy var libraryRefreshAccessory: UIView = {
         let view = UIView()
@@ -37,6 +44,8 @@ class TabBarController: UITabBarController {
         view.addSubview(libraryProgressView)
 
         if #unavailable(iOS 26) {
+            view.isUserInteractionEnabled = false
+
             // add styling for older versions without the bottom accessory view
             let backgroundView = UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))
             backgroundView.layer.cornerRadius = 48 / 2
@@ -237,12 +246,14 @@ extension TabBarController {
 
     func showLibraryRefreshView() {
         libraryProgressView.setProgress(value: 0, withAnimation: false)
+        libraryRefreshActive = true
 
         if #available(iOS 26.0, *) {
-            setBottomAccessory(.init(contentView: libraryRefreshAccessory), animated: true)
+            updateLibraryRefreshAccessoryVisibility(animated: true)
         } else {
             libraryRefreshAccessory.layer.opacity = 0
             view.insertSubview(libraryRefreshAccessory, belowSubview: tabBar)
+            updateLibraryRefreshAccessoryPosition()
             UIView.animate(withDuration: 0.5) {
                 self.libraryRefreshAccessory.layer.opacity = 1
             }
@@ -254,8 +265,10 @@ extension TabBarController {
     }
 
     func hideAccessoryView() {
+        libraryRefreshActive = false
+
         if #available(iOS 26.0, *) {
-            setBottomAccessory(nil, animated: true)
+            updateLibraryRefreshAccessoryVisibility(animated: true)
         } else {
             UIView.animate(withDuration: 0.5) {
                 self.libraryRefreshAccessory.layer.opacity = 0
@@ -265,19 +278,56 @@ extension TabBarController {
         }
     }
 
+    func setTabBarHidden(_ hidden: Bool) {
+        if #available(iOS 26.0, *) {
+            isTabBarHidden = hidden
+            updateLibraryRefreshAccessoryVisibility(animated: true)
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private func updateLibraryRefreshAccessoryVisibility(animated: Bool) {
+        let shouldShow = libraryRefreshActive && !isTabBarHidden
+        guard shouldShow != libraryRefreshAccessoryVisible else { return }
+        libraryRefreshAccessoryVisible = shouldShow
+        setBottomAccessory(shouldShow ? libraryRefreshBottomAccessory : nil, animated: animated)
+    }
+
     override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        updateLibraryRefreshAccessoryPosition()
+        updateFrame()
+    }
+
+    func updateLibraryRefreshAccessoryPosition() {
         if #unavailable(iOS 26.0) {
+            guard libraryRefreshAccessory.superview != nil else { return }
+
             let height: CGFloat = 48
             let padding: CGFloat = 16
+            var bottomEdge = view.bounds.maxY - view.safeAreaInsets.bottom
+            if !tabBar.isHidden && tabBar.frame.minY > view.bounds.midY {
+                bottomEdge = tabBar.frame.minY
+            }
+
+            if
+                let navigationController = selectedViewController as? UINavigationController,
+                !navigationController.isToolbarHidden,
+                !navigationController.toolbar.frame.isEmpty
+            {
+                let toolbarFrame = navigationController.toolbar.convert(navigationController.toolbar.bounds, to: view)
+                if toolbarFrame.minY > view.bounds.midY && toolbarFrame.minY < bottomEdge {
+                    bottomEdge = toolbarFrame.minY
+                }
+            }
 
             libraryRefreshAccessory.frame = CGRect(
-                x: tabBar.frame.origin.x + view.safeAreaInsets.left + padding,
-                y: tabBar.frame.origin.y - height - padding / 2,
-                width: tabBar.frame.width - padding * 2 - view.safeAreaInsets.left - view.safeAreaInsets.right,
+                x: view.safeAreaInsets.left + padding,
+                y: bottomEdge - height - padding / 2,
+                width: view.bounds.width - padding * 2 - view.safeAreaInsets.left - view.safeAreaInsets.right,
                 height: height
             )
         }
-        updateFrame()
     }
 
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
@@ -303,12 +353,14 @@ extension TabBarController: UITabBarControllerDelegate {
     @available(iOS 18.0, *)
     func tabBarController(_ tabBarController: UITabBarController, didSelectTab selectedTab: UITab, previousTab: UITab?) {
         checkForSettingsPop()
+        updateLibraryRefreshAccessoryPosition()
     }
 
     func tabBarController(_ tabBarController: UITabBarController, didSelect viewController: UIViewController) {
         if #unavailable(iOS 18.0) {
             checkForSettingsPop()
         }
+        updateLibraryRefreshAccessoryPosition()
     }
 
     @available(iOS 18.0, *)
