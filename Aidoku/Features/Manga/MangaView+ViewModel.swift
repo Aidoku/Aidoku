@@ -47,6 +47,12 @@ extension MangaView {
         @Published var chapterScanlatorFilter: [String] = [] {
             didSet { refilterChapters() }
         }
+        @Published var scanlatorPreferences: ScanlatorPreferences {
+            didSet {
+                scanlatorPreferences.save(mangaId: manga.identifier)
+                refilterChapters()
+            }
+        }
 
         @Published var chapterTitleDisplayMode: ChapterTitleDisplayMode
 
@@ -54,11 +60,13 @@ extension MangaView {
 
         private var fetchedDetails = false
         private var markedOpened = false
+        private var duplicates: [AidokuRunner.Chapter.DuplicateKey: [AidokuRunner.Chapter]] = [:]
         private var cancellables = Set<AnyCancellable>()
 
         init(source: AidokuRunner.Source?, manga: AidokuRunner.Manga) {
             self.source = source
             self.manga = manga
+            self.scanlatorPreferences = ScanlatorPreferences(mangaId: manga.identifier)
 
             let key = "Manga.chapterDisplayMode.\(manga.identifier)"
             self.chapterTitleDisplayMode = .init(rawValue: UserDefaults.standard.integer(forKey: key)) ?? .default
@@ -196,7 +204,7 @@ extension MangaView.ViewModel {
                     for chapterId in chapters where chapterId.mangaIdentifier == self.manga.identifier {
                         self.readingHistory[chapterId.chapterKey] = (page: -1, date: date)
                     }
-                    self.updateReadButton()
+                    self.updateListedChapters()
                     self.checkForAllReadMarkOpened()
                 }
             }
@@ -216,6 +224,7 @@ extension MangaView.ViewModel {
                             {
                         self.readingHistory = [:]
                     }
+                    self.updateListedChapters()
                 }
             }
             .store(in: &cancellables)
@@ -235,7 +244,7 @@ extension MangaView.ViewModel {
                         page: item.page,
                         date: Int(Date().timeIntervalSince1970)
                     )
-                    self.updateReadButton()
+                    self.updateListedChapters()
                     self.checkForAllReadMarkOpened()
                 }
             }
@@ -717,11 +726,12 @@ extension MangaView.ViewModel {
         for chapter in chapters {
             readingHistory[chapter.key] = (page: -1, date: date)
         }
-        updateReadButton()
+        updateListedChapters()
     }
 
     // remove coredata history for given chapters
     func markUnread(chapters: [AidokuRunner.Chapter]) async {
+        let chapters = chapters + chapters.flatMap(duplicates)
         await HistoryManager.shared.removeHistory(
             chapterIds: chapters.map {
                 .init(sourceKey: manga.sourceKey, mangaKey: manga.key, chapterKey: $0.key)
@@ -729,6 +739,28 @@ extension MangaView.ViewModel {
         )
         for chapter in chapters {
             readingHistory[chapter.key] = nil
+        }
+        updateListedChapters()
+    }
+
+    func duplicates(of chapter: AidokuRunner.Chapter) -> [AidokuRunner.Chapter] {
+        duplicates[chapter.duplicateKey, default: []].filter { $0.scanlatorNames != chapter.scanlatorNames }
+    }
+
+    func readerChapters(opening chapter: AidokuRunner.Chapter) -> [AidokuRunner.Chapter] {
+        var chapters = chapterSortAscending ? chapters.reversed() : chapters
+        if
+            !chapters.contains(chapter),
+            let index = chapters.firstIndex(where: { $0.duplicateKey == chapter.duplicateKey })
+        {
+            chapters[index] = chapter
+        }
+        return chapters
+    }
+
+    private func updateListedChapters() {
+        if !scanlatorPreferences.listsEverything {
+            chapters = filteredChapters()
         }
         updateReadButton()
     }
@@ -823,6 +855,11 @@ extension MangaView.ViewModel {
                 return cond1 && cond2
             }
         }
+
+        duplicates = scanlatorPreferences.showsDuplicates
+            ? [:]
+            : Dictionary(grouping: chapters.filter { !scanlatorPreferences.ignores($0) }, by: \.duplicateKey)
+        chapters = scanlatorPreferences.filter(chapters, opened: Set(readingHistory.keys))
 
         for filter in chapterFilters {
             switch filter.type {

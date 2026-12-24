@@ -31,6 +31,7 @@ struct MangaDetailsHeaderView: View {
     @Binding var filters: [ChapterFilterOption]
     @Binding var langFilter: String?
     @Binding var scanlatorFilter: [String]
+    @Binding var scanlatorPreferences: ScanlatorPreferences
 
     @Binding var descriptionExpanded: Bool
 
@@ -72,6 +73,7 @@ struct MangaDetailsHeaderView: View {
         filters: Binding<[ChapterFilterOption]>,
         langFilter: Binding<String?>,
         scanlatorFilter: Binding<[String]>,
+        scanlatorPreferences: Binding<ScanlatorPreferences>,
         descriptionExpanded: Binding<Bool>,
         chapterTitleDisplayMode: Binding<ChapterTitleDisplayMode>,
         hasOtherDownloads: Bool,
@@ -96,6 +98,7 @@ struct MangaDetailsHeaderView: View {
         self._filters = filters
         self._langFilter = langFilter
         self._scanlatorFilter = scanlatorFilter
+        self._scanlatorPreferences = scanlatorPreferences
         self._descriptionExpanded = descriptionExpanded
         self._chapterTitleDisplayMode = chapterTitleDisplayMode
         self.hasOtherDownloads = hasOtherDownloads
@@ -228,6 +231,7 @@ struct MangaDetailsHeaderView: View {
                     filters: $filters,
                     langFilter: $langFilter,
                     scanlatorFilter: $scanlatorFilter,
+                    scanlatorPreferences: $scanlatorPreferences,
                     displayMode: $chapterTitleDisplayMode,
                     mangaId: manga.identifier
                 )
@@ -557,6 +561,7 @@ private struct MangaActionButtonStyle: ButtonStyle {
     @Previewable @State var filters: [ChapterFilterOption] = []
     @Previewable @State var langFilter: String?
     @Previewable @State var scanlatorFilter: [String] = []
+    @Previewable @State var scanlatorPreferences = ScanlatorPreferences()
     @Previewable @State var chapterTitleDisplayMode = ChapterTitleDisplayMode.default
     @Previewable @Namespace var transitionNamespace
 
@@ -583,6 +588,7 @@ private struct MangaActionButtonStyle: ButtonStyle {
         filters: $filters,
         langFilter: $langFilter,
         scanlatorFilter: $scanlatorFilter,
+        scanlatorPreferences: $scanlatorPreferences,
         descriptionExpanded: Binding.constant(false),
         chapterTitleDisplayMode: $chapterTitleDisplayMode,
         hasOtherDownloads: false,

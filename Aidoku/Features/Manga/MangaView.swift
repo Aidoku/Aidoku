@@ -242,11 +242,7 @@ struct MangaView: View {
                     source: viewModel.source,
                     manga: {
                         var mangaWithFilteredChapters = viewModel.manga
-                        mangaWithFilteredChapters.chapters = if viewModel.chapterSortAscending {
-                            viewModel.chapters.reversed()
-                        } else {
-                            viewModel.chapters
-                        }
+                        mangaWithFilteredChapters.chapters = viewModel.readerChapters(opening: chapter)
                         return mangaWithFilteredChapters
                     }(),
                     chapter: chapter
@@ -298,6 +294,7 @@ extension MangaView {
                 filters: $viewModel.chapterFilters,
                 langFilter: $viewModel.chapterLangFilter,
                 scanlatorFilter: $viewModel.chapterScanlatorFilter,
+                scanlatorPreferences: $viewModel.scanlatorPreferences,
                 descriptionExpanded: $descriptionExpanded,
                 chapterTitleDisplayMode: $viewModel.chapterTitleDisplayMode,
                 hasOtherDownloads: !viewModel.otherDownloadedChapters.isEmpty,
@@ -365,6 +362,7 @@ extension MangaView {
             downloadStatus: downloadStatus,
             downloadProgress: viewModel.downloadProgress[chapter.key],
             displayMode: viewModel.chapterTitleDisplayMode,
+            duplicates: viewModel.duplicates(of: chapter),
             isEditing: editMode == .active
         ) {
             if editMode == .inactive {
@@ -384,6 +382,8 @@ extension MangaView {
                 last: last,
                 secondSection: secondSection
             )
+        } onDuplicatePressed: { duplicate in
+            openChapter = duplicate
         }
         // use equatableview to determine when to refresh the view
         // improves the scrolling performance of the list
@@ -829,10 +829,12 @@ private struct ChapterCellView<T: View>: View, Equatable {
     let downloadStatus: DownloadStatus
     let downloadProgress: Float?
     let displayMode: ChapterTitleDisplayMode
+    let duplicates: [AidokuRunner.Chapter]
     let isEditing: Bool
 
     var onPressed: (() -> Void)?
     var contextMenu: (() -> T)?
+    var onDuplicatePressed: ((AidokuRunner.Chapter) -> Void)?
 
     private var locked: Bool {
         chapter.locked && !(downloadStatus == .finished)
@@ -854,18 +856,59 @@ private struct ChapterCellView<T: View>: View, Equatable {
         if isEditing {
             view
         } else {
-            Button {
-                onPressed?()
-            } label: {
-                view
-            }
-            .tint(.primary)
-            .contextMenu {
-                if !locked {
-                    contextMenu?()
+            let row = HStack(spacing: 0) {
+                Button {
+                    onPressed?()
+                } label: {
+                    view
+                }
+                .tint(.primary)
+                .contextMenu {
+                    if !locked {
+                        contextMenu?()
+                    }
+                }
+                if !duplicates.isEmpty {
+                    duplicatesMenu
                 }
             }
+            if #available(iOS 16.0, *) {
+                row.alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
+            } else {
+                row
+            }
         }
+    }
+
+    private var duplicatesMenu: some View {
+        Menu {
+            ForEach([chapter] + duplicates) { duplicate in
+                Button {
+                    onDuplicatePressed?(duplicate)
+                } label: {
+                    Label {
+                        Text(duplicate.formattedScanlators)
+                    } icon: {
+                        if duplicate == chapter {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+                .disabled(duplicate.locked)
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "square.on.square")
+                    .imageScale(.small)
+                Text(duplicates.count + 1, format: .number)
+            }
+            .font(.system(size: 14))
+            .padding(.trailing, 20)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .tint(.secondary)
+        .accessibilityLabel(NSLocalizedString("SCANLATORS"))
     }
 
     static nonisolated func == (lhs: ChapterCellView<T>, rhs: ChapterCellView<T>) -> Bool {
@@ -875,6 +918,7 @@ private struct ChapterCellView<T: View>: View, Equatable {
             && lhs.downloadStatus == rhs.downloadStatus
             && lhs.downloadProgress == rhs.downloadProgress
             && lhs.displayMode == rhs.displayMode
+            && lhs.duplicates == rhs.duplicates
             && lhs.isEditing == rhs.isEditing
     }
 }

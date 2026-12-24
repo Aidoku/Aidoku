@@ -354,6 +354,9 @@
 "LINK_COPIED" = "Link Copied";
 "LINK_COPIED_TEXT" = "The link has been copied to the clipboard.";
 "SCANLATOR" = "Scanlator";
+"SCANLATORS" = "Scanlators";
+"IGNORE" = "Ignore";
+"DUPLICATES" = "Duplicates";
 "NO_SCANLATOR" = "No scanlator";
 "LOCKED" = "Locked";
 "TOGGLE_LOCK" = "Toggle Lock";
