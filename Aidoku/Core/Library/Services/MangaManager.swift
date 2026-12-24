@@ -98,6 +98,8 @@ actor MangaManager {
             }
         }
 
+        chapters = ScanlatorPreferences(mangaId: mangaId).filter(chapters, opened: Set(readingHistory.keys))
+
         let filters = await CoreDataManager.shared.container.performBackgroundTask { context in
             CoreDataManager.shared.getMangaChapterFilters(
                 mangaId: mangaId,
@@ -640,12 +642,13 @@ extension MangaManager {
                     var notifiableCount = 0
                     if !newChapters.isEmpty {
                         // add manga updates
-                        let scanlatorFilter = mangaObject.scanlatorFilter ?? []
-                        for chapter in newChapters
-                        where
-                            mangaObject.langFilter != nil ? chapter.lang == mangaObject.langFilter : true
-                            && !scanlatorFilter.isEmpty ? scanlatorFilter.contains(chapter.scanlator ?? "") : true
-                        {
+                        let listedChapters = Set(CoreDataManager.shared.getListedChapters(
+                            mangaId: mangaId,
+                            lang: mangaObject.langFilter,
+                            scanlators: mangaObject.scanlatorFilter,
+                            context: context
+                        ))
+                        for chapter in newChapters where listedChapters.contains(chapter) {
                             CoreDataManager.shared.createMangaUpdate(
                                 mangaId: mangaId,
                                 chapterObject: chapter,

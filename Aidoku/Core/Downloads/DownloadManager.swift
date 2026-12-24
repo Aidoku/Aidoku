@@ -176,10 +176,13 @@ actor DownloadManager {
 
 extension DownloadManager {
     private func chapters(for manga: AidokuRunner.Manga) async -> [AidokuRunner.Chapter] {
-        if let chapters = manga.chapters {
-            return chapters
+        let chapters = if let chapters = manga.chapters {
+            chapters
+        } else {
+            await CoreDataManager.shared.getChapters(mangaId: manga.identifier).map { $0.toNew() }
         }
-        return await CoreDataManager.shared.getChapters(mangaId: manga.identifier).map { $0.toNew() }
+        let readingHistory = await CoreDataManager.shared.getReadingHistory(mangaId: manga.identifier)
+        return ScanlatorPreferences(mangaId: manga.identifier).filter(chapters, opened: Set(readingHistory.keys))
     }
 
     /// Download all chapters for a manga.
