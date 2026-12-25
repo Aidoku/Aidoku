@@ -378,7 +378,6 @@ extension MangaView {
             contextMenu(
                 chapter: chapter,
                 downloadStatus: downloadStatus,
-                index: index,
                 last: last,
                 secondSection: secondSection
             )
@@ -400,7 +399,6 @@ extension MangaView {
     func contextMenu(
         chapter: AidokuRunner.Chapter,
         downloadStatus: DownloadStatus,
-        index: Int,
         last: Bool,
         secondSection: Bool
     ) -> some View {
@@ -478,10 +476,9 @@ extension MangaView {
                 }
             }
             if !last && !secondSection {
-                let previousRange = viewModel.chapterSortAscending ? 0..<index : index + 1..<viewModel.chapters.count
                 Menu(NSLocalizedString("MARK_PREVIOUS")) {
                     Button {
-                        let chapters = [AidokuRunner.Chapter](viewModel.chapters[previousRange])
+                        let chapters = viewModel.previousChapters(to: chapter)
                         Task {
                             await viewModel.markRead(chapters: chapters)
                         }
@@ -489,7 +486,7 @@ extension MangaView {
                         Label(NSLocalizedString("READ"), systemImage: "checkmark.circle")
                     }
                     Button {
-                        let chapters = [AidokuRunner.Chapter](viewModel.chapters[previousRange])
+                        let chapters = viewModel.previousChapters(to: chapter)
                         Task {
                             await viewModel.markUnread(chapters: chapters)
                         }

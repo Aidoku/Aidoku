@@ -747,6 +747,11 @@ extension MangaView.ViewModel {
         duplicates[chapter.duplicateKey, default: []].filter { $0.scanlatorNames != chapter.scanlatorNames }
     }
 
+    func previousChapters(to chapter: AidokuRunner.Chapter) -> [AidokuRunner.Chapter] {
+        guard let index = chapters.firstIndex(of: chapter) else { return [] }
+        return Array(chapterSortAscending ? chapters.prefix(index) : chapters.dropFirst(index + 1))
+    }
+
     func readerChapters(opening chapter: AidokuRunner.Chapter) -> [AidokuRunner.Chapter] {
         var chapters = chapterSortAscending ? chapters.reversed() : chapters
         if
