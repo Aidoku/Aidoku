@@ -47,6 +47,8 @@ struct ScanlatorsView: View {
                         showAddPrompt()
                     } label: {
                         Label(NSLocalizedString("SCANLATOR_ADD"), systemImage: "plus")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                 }
