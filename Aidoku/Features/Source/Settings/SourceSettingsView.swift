@@ -60,17 +60,16 @@ struct SourceSettingsView: View {
                 }
             }
 
-            if scanlatorPreferences.hasChoice(for: scanlators) {
-                Section {
-                    NavigationLink(NSLocalizedString("SCANLATORS")) {
-                        ScanlatorsView(
-                            scanlators: scanlators,
-                            preferences: Binding(
-                                get: { scanlatorPreferences },
-                                set: { setScanlatorPreferences($0) }
-                            )
-                        )
-                    }
+            Section {
+                NavigationLink(NSLocalizedString("SCANLATORS")) {
+                    ScanlatorsView(
+                        scanlators: scanlators,
+                        preferences: Binding(
+                            get: { scanlatorPreferences },
+                            set: { setScanlatorPreferences($0) }
+                        ),
+                        canAdd: true
+                    )
                 }
             }
 

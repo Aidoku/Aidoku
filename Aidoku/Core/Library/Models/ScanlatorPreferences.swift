@@ -64,6 +64,15 @@ extension ScanlatorPreferences {
 }
 
 extension ScanlatorPreferences {
+    var savedScanlators: [String] {
+        order + ignored.filter { !order.contains($0) }
+    }
+
+    mutating func remove(_ scanlator: String) {
+        order.removeAll { $0 == scanlator }
+        ignored.removeAll { $0 == scanlator }
+    }
+
     func sorted(_ scanlators: [String]) -> [String] {
         order.filter(scanlators.contains) + scanlators.filter { !order.contains($0) }
     }

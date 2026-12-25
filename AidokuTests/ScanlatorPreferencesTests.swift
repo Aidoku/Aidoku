@@ -35,6 +35,14 @@ import Testing
         #expect(preferences.sorted(["New", "Fast", "Steady"]) == ["Steady", "Fast", "New"])
     }
 
+    @Test func removesSavedScanlators() {
+        var preferences = ScanlatorPreferences(order: ["Steady", "Typo"], ignored: ["Typo", "Bad"])
+        #expect(preferences.savedScanlators == ["Steady", "Typo", "Bad"])
+
+        preferences.remove("Typo")
+        #expect(preferences == .init(order: ["Steady"], ignored: ["Bad"]))
+    }
+
     @Test func fillsGapsWithOtherScanlators() {
         #expect(keys(chapters) == ["3 fast", "2 steady", "1 steady"])
         #expect(keys(chapters, order: ["Fast", "Steady"]) == ["3 fast", "2 fast", "1 fast"])

@@ -357,6 +357,8 @@
 "SCANLATORS" = "Scanlators";
 "IGNORE" = "Ignore";
 "DEDUPLICATE_CHAPTERS" = "Deduplicate Chapters";
+"SCANLATOR_ADD" = "Add Scanlator";
+"SCANLATOR_ADD_TEXT" = "Enter the name exactly as the source shows it.";
 "NO_SCANLATOR" = "No scanlator";
 "LOCKED" = "Locked";
 "TOGGLE_LOCK" = "Toggle Lock";
