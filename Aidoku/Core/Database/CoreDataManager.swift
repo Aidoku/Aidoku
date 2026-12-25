@@ -30,6 +30,12 @@ final class CoreDataManager: @unchecked Sendable {
         queue.maxConcurrentOperationCount = 1
         return queue
     }()
+    private let writeQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.name = "com.aidoku.coredata-writes"
+        queue.maxConcurrentOperationCount = 1
+        return queue
+    }()
     // only accessed from remoteHistoryQueue
     private var lastHistoryToken: NSPersistentHistoryToken?
     private var didLoadHistoryToken = false
@@ -47,6 +53,22 @@ final class CoreDataManager: @unchecked Sendable {
 
     private static var shouldUseiCloud: Bool {
         AppSettings.general.icloudSync.get() && FileManager.default.ubiquityIdentityToken != nil
+    }
+
+    /// Runs a Core Data write serially so parallel refresh tasks cannot conflict with each other.
+    func performSerialBackgroundTask<T: Sendable>(
+        _ block: @Sendable @escaping (NSManagedObjectContext) -> T
+    ) async -> T {
+        await withCheckedContinuation { continuation in
+            writeQueue.addOperation {
+                let context = self.container.newBackgroundContext()
+                context.mergePolicy = NSMergeByPropertyObjectTrumpMergePolicy
+                let result = context.performAndWait {
+                    block(context)
+                }
+                continuation.resume(returning: result)
+            }
+        }
     }
 
     private init() {
