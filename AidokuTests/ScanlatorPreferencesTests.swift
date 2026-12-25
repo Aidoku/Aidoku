@@ -20,7 +20,7 @@ import Testing
         ignored: [String] = [],
         opened: Set<String> = []
     ) -> [String] {
-        ScanlatorPreferences(order: order, ignored: ignored, showsDuplicates: false)
+        ScanlatorPreferences(order: order, ignored: ignored, deduplicatesChapters: true)
             .filter(chapters, opened: opened)
             .map(\.key)
     }
@@ -89,11 +89,11 @@ import Testing
         #expect(ScanlatorPreferences(mangaId: mangaId) == source)
 
         ScanlatorPreferences(order: ["Steady"], ignored: ["Bad"]).save(mangaId: mangaId)
-        ScanlatorPreferences(order: ["Fast"], ignored: ["Worse"], showsDuplicates: false)
+        ScanlatorPreferences(order: ["Fast"], ignored: ["Worse"], deduplicatesChapters: true)
             .save(sourceKey: mangaId.sourceKey)
         #expect(
             ScanlatorPreferences(mangaId: mangaId)
-                == .init(order: ["Steady"], ignored: ["Worse"], showsDuplicates: false)
+                == .init(order: ["Steady"], ignored: ["Worse"], deduplicatesChapters: true)
         )
     }
 
@@ -108,7 +108,7 @@ import Testing
         }
         let context = container.newBackgroundContext()
         let manager = CoreDataManager.shared
-        ScanlatorPreferences(order: ["Steady"], showsDuplicates: false).save(mangaId: mangaId)
+        ScanlatorPreferences(order: ["Steady"], deduplicatesChapters: true).save(mangaId: mangaId)
 
         context.performAndWait {
             manager.addToLibrary(

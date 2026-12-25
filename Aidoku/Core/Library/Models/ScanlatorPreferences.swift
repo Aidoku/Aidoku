@@ -4,10 +4,10 @@ import Foundation
 struct ScanlatorPreferences: Equatable {
     var order: [String] = []
     var ignored: [String] = []
-    var showsDuplicates = true
+    var deduplicatesChapters = false
 
     var listsEverything: Bool {
-        showsDuplicates && ignored.isEmpty
+        !deduplicatesChapters && ignored.isEmpty
     }
 }
 
@@ -15,27 +15,27 @@ extension ScanlatorPreferences {
     init(sourceKey: String) {
         order = Self.orderKey(sourceKey: sourceKey).get()
         ignored = Self.ignoredKey(sourceKey: sourceKey).get()
-        showsDuplicates = Self.duplicatesKey(sourceKey: sourceKey).get()
+        deduplicatesChapters = Self.deduplicatesKey(sourceKey: sourceKey).get()
     }
 
     init(mangaId: MangaIdentifier) {
         let source = Self(sourceKey: mangaId.sourceKey)
         order = Self.orderKey(mangaId: mangaId).get() ?? source.order
         ignored = Self.ignoredKey(mangaId: mangaId).get() ?? source.ignored
-        showsDuplicates = Self.duplicatesKey(mangaId: mangaId).get() ?? source.showsDuplicates
+        deduplicatesChapters = Self.deduplicatesKey(mangaId: mangaId).get() ?? source.deduplicatesChapters
     }
 
     func save(sourceKey: String) {
         Self.orderKey(sourceKey: sourceKey).set(order)
         Self.ignoredKey(sourceKey: sourceKey).set(ignored)
-        Self.duplicatesKey(sourceKey: sourceKey).set(showsDuplicates)
+        Self.deduplicatesKey(sourceKey: sourceKey).set(deduplicatesChapters)
     }
 
     func save(mangaId: MangaIdentifier) {
         let source = Self(sourceKey: mangaId.sourceKey)
         Self.orderKey(mangaId: mangaId).set(order == source.order ? nil : order)
         Self.ignoredKey(mangaId: mangaId).set(ignored == source.ignored ? nil : ignored)
-        Self.duplicatesKey(mangaId: mangaId).set(showsDuplicates == source.showsDuplicates ? nil : showsDuplicates)
+        Self.deduplicatesKey(mangaId: mangaId).set(deduplicatesChapters == source.deduplicatesChapters ? nil : deduplicatesChapters)
     }
 
     private static func orderKey(sourceKey: String) -> SettingsKey<[String]> {
@@ -46,8 +46,8 @@ extension ScanlatorPreferences {
         .init("\(sourceKey).ignoredScanlators", default: [])
     }
 
-    private static func duplicatesKey(sourceKey: String) -> SettingsKey<Bool> {
-        .init("\(sourceKey).showsDuplicateChapters", default: true)
+    private static func deduplicatesKey(sourceKey: String) -> SettingsKey<Bool> {
+        .init("\(sourceKey).deduplicatesChapters", default: false)
     }
 
     private static func orderKey(mangaId: MangaIdentifier) -> SettingsKey<[String]?> {
@@ -58,8 +58,8 @@ extension ScanlatorPreferences {
         .init("Manga.ignoredScanlators.\(mangaId)")
     }
 
-    private static func duplicatesKey(mangaId: MangaIdentifier) -> SettingsKey<Bool?> {
-        .init("Manga.showsDuplicateChapters.\(mangaId)")
+    private static func deduplicatesKey(mangaId: MangaIdentifier) -> SettingsKey<Bool?> {
+        .init("Manga.deduplicatesChapters.\(mangaId)")
     }
 }
 
@@ -84,7 +84,7 @@ extension ScanlatorPreferences {
         from chapters: [AidokuRunner.Chapter],
         opened: Set<String>
     ) -> [AidokuRunner.Chapter] {
-        guard !showsDuplicates else { return chapters }
+        guard deduplicatesChapters else { return chapters }
 
         let scanlators = sorted(chapters.flatMap(\.scanlatorNames).sortedByFrequency())
         let ranks = Dictionary(

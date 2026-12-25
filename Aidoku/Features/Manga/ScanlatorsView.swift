@@ -10,13 +10,13 @@ struct ScanlatorsView: View {
     }
 
     private var rows: [Row] {
-        preferences.sorted(scanlators).map { .init(scanlator: $0, isMovable: !preferences.showsDuplicates) }
+        preferences.sorted(scanlators).map { .init(scanlator: $0, isMovable: preferences.deduplicatesChapters) }
     }
 
     var body: some View {
         List {
             Section {
-                Toggle(NSLocalizedString("DUPLICATES"), isOn: $preferences.showsDuplicates)
+                Toggle(NSLocalizedString("DEDUPLICATE_CHAPTERS"), isOn: $preferences.deduplicatesChapters)
             }
             Section {
                 ForEach(rows, id: \.self) { row in

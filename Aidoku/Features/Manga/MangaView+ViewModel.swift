@@ -856,9 +856,9 @@ extension MangaView.ViewModel {
             }
         }
 
-        duplicates = scanlatorPreferences.showsDuplicates
-            ? [:]
-            : Dictionary(grouping: chapters.filter { !scanlatorPreferences.ignores($0) }, by: \.duplicateKey)
+        duplicates = scanlatorPreferences.deduplicatesChapters
+            ? Dictionary(grouping: chapters.filter { !scanlatorPreferences.ignores($0) }, by: \.duplicateKey)
+            : [:]
         chapters = scanlatorPreferences.filter(chapters, opened: Set(readingHistory.keys))
 
         for filter in chapterFilters {
