@@ -17,8 +17,11 @@ struct ChapterListHeaderView: View {
     @Binding var filters: [ChapterFilterOption]
     @Binding var langFilter: String?
     @Binding var scanlatorFilter: [String]
+    @Binding var scanlatorPreferences: ScanlatorPreferences
 
     @Binding var displayMode: ChapterTitleDisplayMode
+
+    @State private var showingScanlators = false
 
     private var showMenu: Bool = false
     private var languages: [String] = []
@@ -33,6 +36,7 @@ struct ChapterListHeaderView: View {
         filters: Binding<[ChapterFilterOption]>,
         langFilter: Binding<String?>,
         scanlatorFilter: Binding<[String]>,
+        scanlatorPreferences: Binding<ScanlatorPreferences>,
         displayMode: Binding<ChapterTitleDisplayMode>,
         mangaId: MangaIdentifier
     ) {
@@ -42,26 +46,19 @@ struct ChapterListHeaderView: View {
         self._filters = filters
         self._langFilter = langFilter
         self._scanlatorFilter = scanlatorFilter
+        self._scanlatorPreferences = scanlatorPreferences
         self._displayMode = displayMode
         self.mangaId = mangaId
 
         if let allChapters, !allChapters.isEmpty {
             var languages: Set<String> = []
-            var scanlators: Set<String> = []
             for chapter in allChapters {
-                if let chapterScanlators = chapter.scanlators, !scanlators.isEmpty {
-                    for scanlator in chapterScanlators {
-                        scanlators.insert(scanlator)
-                    }
-                } else {
-                    scanlators.insert("")
-                }
                 if let lang = chapter.language {
                     languages.insert(lang)
                 }
             }
             self.languages = languages.sorted()
-            self.scanlators = scanlators.sorted()
+            self.scanlators = allChapters.flatMap(\.scanlatorNames).sortedByFrequency()
             self.showMenu = true
         }
     }
@@ -86,10 +83,38 @@ struct ChapterListHeaderView: View {
 
             Spacer()
 
+            if scanlatorPreferences.hasChoice(for: scanlators) {
+                scanlatorsButton
+            }
             if showMenu {
                 menu
             }
         }
+        .sheet(isPresented: $showingScanlators) {
+            PlatformNavigationStack {
+                ScanlatorsView(scanlators: scanlators, preferences: $scanlatorPreferences)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            DoneButton {
+                                showingScanlators = false
+                            }
+                        }
+                    }
+            }
+        }
+    }
+
+    var scanlatorsButton: some View {
+        Button {
+            showingScanlators = true
+        } label: {
+            Image(systemName: "list.number")
+                .font(.system(size: 19))
+                .padding(.horizontal, 12)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.tint)
+        .accessibilityLabel(NSLocalizedString("SCANLATORS"))
     }
 
     var menu: some View {
@@ -159,7 +184,7 @@ struct ChapterListHeaderView: View {
                 }
                 if scanlators.count > 1 {
                     Menu(NSLocalizedString("SCANLATOR")) {
-                        ForEach(scanlators, id: \.self) { scanlator in
+                        ForEach(scanlators.sorted(), id: \.self) { scanlator in
                             Button {
                                 if let filterIndex = scanlatorFilter.firstIndex(of: scanlator) {
                                     scanlatorFilter.remove(at: filterIndex)

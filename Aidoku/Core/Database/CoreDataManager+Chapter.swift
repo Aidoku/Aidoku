@@ -55,6 +55,38 @@ extension CoreDataManager {
         }
     }
 
+    func getListedChapters(
+        mangaId: MangaIdentifier,
+        lang: String?,
+        scanlators: [String]?,
+        context: NSManagedObjectContext
+    ) -> [ChapterObject] {
+        var objects = getChapters(mangaId: mangaId, context: context)
+        if let lang {
+            objects.removeAll { $0.lang != lang }
+        }
+        if let scanlators, !scanlators.isEmpty {
+            objects.removeAll { !scanlators.contains($0.scanlator ?? "") }
+        }
+        let listedChapters = ScanlatorPreferences(mangaId: mangaId).filter(
+            objects.map { $0.toNewChapter() },
+            opened: Set(objects.filter { $0.history != nil }.map(\.id))
+        )
+        let listedKeys = Set(listedChapters.map(\.key))
+        return objects.filter { listedKeys.contains($0.id) }
+    }
+
+    func getScanlators(sourceKey: String, context: NSManagedObjectContext) -> [String] {
+        let request = NSFetchRequest<NSDictionary>(entityName: "Chapter")
+        request.resultType = .dictionaryResultType
+        request.propertiesToFetch = ["scanlator"]
+        request.predicate = NSPredicate(format: "sourceId == %@", sourceKey)
+        let results = (try? context.fetch(request)) ?? []
+        return results
+            .flatMap { ($0["scanlator"] as? String ?? "").components(separatedBy: ", ") }
+            .sortedByFrequency()
+    }
+
     /// Create a chapter object.
     @discardableResult
     func createChapter(
@@ -175,6 +207,11 @@ extension CoreDataManager {
         scanlators: [String]?,
         context: NSManagedObjectContext
     ) -> Int {
+        guard ScanlatorPreferences(mangaId: mangaId).listsEverything else {
+            return getListedChapters(mangaId: mangaId, lang: lang, scanlators: scanlators, context: context)
+                .filter { !$0.locked && $0.history?.completed != true }
+                .count
+        }
         let scanlators: [String]? = if scanlators?.isEmpty ?? true {
             nil
         } else {

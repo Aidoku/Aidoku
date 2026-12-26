@@ -16,11 +16,14 @@ struct SourceSettingsView: View {
     @State private var showingClearCacheConfirm = false
     @State private var showingResetAlert = false
     @State private var error: Error?
+    @State private var scanlators: [String] = []
+    @State private var scanlatorPreferences: ScanlatorPreferences
 
     @EnvironmentObject var path: NavigationCoordinator
 
     init(source: AidokuRunner.Source) {
         self.source = source
+        self._scanlatorPreferences = State(initialValue: ScanlatorPreferences(sourceKey: source.key))
         if !source.features.dynamicSettings {
             self._settings = State(initialValue: source.staticSettings)
         }
@@ -58,6 +61,19 @@ struct SourceSettingsView: View {
             }
 
             Section {
+                NavigationLink(NSLocalizedString("SCANLATORS")) {
+                    ScanlatorsView(
+                        scanlators: scanlators,
+                        preferences: Binding(
+                            get: { scanlatorPreferences },
+                            set: { setScanlatorPreferences($0) }
+                        ),
+                        canAdd: true
+                    )
+                }
+            }
+
+            Section {
                 Button(NSLocalizedString("CLEAR_SOURCE_CACHE")) {
                     showingClearCacheConfirm = true
                 }
@@ -86,6 +102,11 @@ struct SourceSettingsView: View {
             }
         }
         .animation(.default, value: settings)
+        .task {
+            scanlators = await CoreDataManager.shared.container.performBackgroundTask { [sourceKey = source.key] context in
+                CoreDataManager.shared.getScanlators(sourceKey: sourceKey, context: context)
+            }
+        }
         .task {
             guard settings.isEmpty else { return }
             await loadSettings()
@@ -127,9 +148,16 @@ struct SourceSettingsView: View {
         }
     }
 
+    private func setScanlatorPreferences(_ preferences: ScanlatorPreferences) {
+        scanlatorPreferences = preferences
+        preferences.save(sourceKey: source.key)
+        NotificationCenter.default.post(name: .updateHistory, object: nil)
+    }
+
     // find every userdefaults key with the source id as the prefix and remove it
     func resetSettings() {
         SourceManager.shared.removeSettings(from: source.key)
+        setScanlatorPreferences(.init())
 
         let currentSettings = settings
         settings = []
