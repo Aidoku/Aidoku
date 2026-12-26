@@ -20,6 +20,8 @@ extension DownloadsView {
 
         // Non-reactive state for background updates
         private var backgroundUpdateInProgress = false
+        private var backgroundUpdatePending = false
+        private var activeDeletionCount = 0
         private var lastUpdateId = UUID()
         private var updateDebouncer: Timer?
         private var cancellables = Set<AnyCancellable>()
@@ -59,10 +61,26 @@ extension DownloadsView.ViewModel {
 
     /// Background update that preserves user navigation and minimizes UI disruption
     private func performBackgroundUpdate() async {
-        // Prevent concurrent background updates
-        guard !backgroundUpdateInProgress else { return }
+        // Prevent concurrent background updates, but run once more after the current mutation settles
+        guard activeDeletionCount == 0 else {
+            backgroundUpdatePending = true
+            return
+        }
+        guard !backgroundUpdateInProgress else {
+            backgroundUpdatePending = true
+            return
+        }
         backgroundUpdateInProgress = true
-        defer { backgroundUpdateInProgress = false }
+        backgroundUpdatePending = false
+        defer {
+            backgroundUpdateInProgress = false
+            if backgroundUpdatePending && activeDeletionCount == 0 {
+                backgroundUpdatePending = false
+                Task { [weak self] in
+                    await self?.performBackgroundUpdate()
+                }
+            }
+        }
 
         let updateId = UUID()
         lastUpdateId = updateId
@@ -73,7 +91,7 @@ extension DownloadsView.ViewModel {
 
         await MainActor.run {
             // Check if this update is still relevant (not superseded by another)
-            guard updateId == lastUpdateId else { return }
+            guard updateId == lastUpdateId, activeDeletionCount == 0 else { return }
 
             // Perform selective updates using intelligent diffing
             updateDataSelectively(
@@ -194,6 +212,26 @@ extension DownloadsView.ViewModel {
 
         Task {
             await DownloadManager.shared.deleteChapters(for: manga.mangaIdentifier)
+        }
+    }
+
+    func delete(mangaIds: Set<MangaIdentifier>) {
+        let selected = downloadedManga.filter { mangaIds.contains($0.mangaIdentifier) }
+        activeDeletionCount += 1
+        lastUpdateId = UUID()
+        withAnimation(.easeOut(duration: 0.3)) {
+            downloadedManga.removeAll { mangaIds.contains($0.mangaIdentifier) }
+            totalCount = downloadedManga.count
+            let remainingSize = downloadedManga.reduce(Int64(0)) { $0 + $1.totalSize }
+            totalSize = ByteCountFormatter.string(fromByteCount: remainingSize, countStyle: .file)
+        }
+
+        Task {
+            for manga in selected {
+                await DownloadManager.shared.deleteChapters(for: manga.mangaIdentifier)
+            }
+            activeDeletionCount -= 1
+            await performBackgroundUpdate()
         }
     }
 
