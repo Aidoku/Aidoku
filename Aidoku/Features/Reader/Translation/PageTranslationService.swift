@@ -1,6 +1,6 @@
 import Foundation
 
-private final class TranslationRedirectPolicy: NSObject, URLSessionTaskDelegate {
+final class TranslationRedirectPolicy: NSObject, URLSessionTaskDelegate {
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void
@@ -67,6 +67,9 @@ enum PageTranslationService {
         switch config.provider {
             case .device:
                 throw PageTranslationError.local
+            case .chatGPT:
+                guard let model = config.chatModel else { throw PageTranslationError.login }
+                result = try await ChatGPTPlan.shared.translate(input, model: model)
             case .shortcut:
                 result = try await TranslationShortcut.shared.run(name: config.shortcut, prompt: input)
             case .api:

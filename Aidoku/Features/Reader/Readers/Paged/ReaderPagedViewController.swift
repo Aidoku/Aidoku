@@ -1186,9 +1186,11 @@ extension ReaderPagedViewController: UIPageViewControllerDataSource {
 }
 
 extension ReaderPagedViewController {
-    var translationImageView: UIImageView? {
-        visiblePageControllers().compactMap { $0.pageView?.imageView }.first { $0.image != nil }
+    var translationImageViews: [UIImageView] {
+        visiblePageControllers().compactMap { $0.pageView?.imageView }.filter { $0.image != nil }
     }
+
+    var translationImageView: UIImageView? { translationImageViews.first }
 
     private func visiblePageControllers() -> [ReaderPageViewController] {
         guard let currentVCs = pageViewController.viewControllers else { return [] }

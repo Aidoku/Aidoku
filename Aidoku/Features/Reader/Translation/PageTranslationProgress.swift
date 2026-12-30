@@ -5,6 +5,7 @@ struct PageTranslationProgress: View {
     let image: UIImage
     let config: PageTranslationConfig
     let options: URLSessionConfiguration
+    let canSend: @MainActor () -> Bool
     let finish: @MainActor (Result<([PageTextBlock], [String]), Error>) -> Void
     @State private var blocks: [PageTextBlock] = []
 
@@ -30,6 +31,7 @@ struct PageTranslationProgress: View {
                 try config.validate()
                 let recognized = try await PageTextRecognition.recognize(image, source: config.source)
                 try Task.checkCancellation()
+                guard canSend() else { throw CancellationError() }
                 blocks = recognized
                 if config.provider != .device {
                     let translations = try await PageTranslationService.translate(

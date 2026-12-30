@@ -393,6 +393,7 @@ extension ReaderWebtoonViewController {
             }
         }
 
+        (delegate as? ReaderViewController)?.translation.schedule()
         // update page number
         let page = getCurrentPage()
         if previousPage != page {
@@ -456,14 +457,15 @@ extension ReaderWebtoonViewController {
 }
 
 extension ReaderWebtoonViewController {
-    var translationImageView: UIImageView? {
-        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+    var translationImageViews: [UIImageView] {
         let images = collectionNode.visibleNodes.compactMap { ($0 as? ReaderWebtoonPageNode)?.imageNode.imageView }
-        return images.filter { $0.image != nil }.min {
-            abs($0.convert($0.bounds, to: view).intersection(view.bounds).midY - center.y)
-                < abs($1.convert($1.bounds, to: view).intersection(view.bounds).midY - center.y)
+        return images.filter { $0.image != nil }.sorted {
+            abs($0.convert($0.bounds, to: view).intersection(view.bounds).midY - view.bounds.midY)
+                < abs($1.convert($1.bounds, to: view).intersection(view.bounds).midY - view.bounds.midY)
         }
     }
+
+    var translationImageView: UIImageView? { translationImageViews.first }
 }
 
 // MARK: - Context Menu

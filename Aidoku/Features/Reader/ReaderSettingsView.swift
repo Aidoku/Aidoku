@@ -11,6 +11,7 @@ struct ReaderSettingsView: View {
     let mangaId: MangaIdentifier
     let reader: ReaderViewController.Reader
     let chapterLanguage: String?
+    var onClose: (() -> Void)?
 
     @State private var sourceLanguageCodes: [String] = []
     @State private var sourceLanguageTitles: [String] = []
@@ -169,6 +170,7 @@ struct ReaderSettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     CloseButton {
+                        onClose?()
                         dismiss()
                     }
                 }

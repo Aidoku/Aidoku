@@ -314,6 +314,12 @@ class ReaderViewController: BaseObservingViewController {
     }
 
     override func observe() {
+        addObserver(forName: PageTranslationConfig.changed) { [weak self] _ in
+            self?.translation.settingsChanged()
+        }
+        addObserver(forName: UIApplication.didBecomeActiveNotification) { [weak self] _ in
+            self?.translation.schedule()
+        }
         addObserver(forName: "Reader.readingMode.\(manga.identifier)") { [weak self] _ in
             guard let self else { return }
             self.setReadingMode(UserDefaults.standard.string(forKey: "Reader.readingMode.\(self.manga.identifier)"))
@@ -415,6 +421,7 @@ class ReaderViewController: BaseObservingViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        translation.schedule()
 
         sessionReadPages = [self.currentPage]
         sessionStartDate = Date.now
@@ -439,6 +446,7 @@ class ReaderViewController: BaseObservingViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        translation.cancel(retryOnReturn: true)
 
         (reader as? ReaderWebtoonViewController)?.stopAutoScroll()
 
@@ -633,17 +641,18 @@ extension ReaderViewController {
             default:
                 currentReader = .paged
         }
-        let vc = UIHostingController(
-            rootView: ReaderSettingsView(
-                mangaId: manga.identifier,
-                reader: currentReader,
-                chapterLanguage: chapter.language ?? source?.languages.first
-            )
+        var settings = ReaderSettingsView(
+            mangaId: manga.identifier,
+            reader: currentReader,
+            chapterLanguage: chapter.language ?? source?.languages.first
         )
+        settings.onClose = { [weak self] in self?.translation.schedule() }
+        let vc = UIHostingController(rootView: settings)
         if currentReader == .text {
             vc.overrideUserInterfaceStyle = ReaderTextTheme.getInterfaceStyleOverride()
         }
         present(vc, animated: true)
+        vc.presentationController?.delegate = translation
     }
 
     @objc func openWebView() {
@@ -1087,6 +1096,7 @@ extension ReaderViewController: @MainActor ReaderHoldingDelegate {
     private func setCurrentPages(_ pages: ClosedRange<Int>, position: Double? = nil) {
         guard let totalPages = toolbarView.totalPages else { return }
 
+        translation.schedule()
         updateDescriptionButton(pages: pages)
         updateAutoScrollButton()
 
