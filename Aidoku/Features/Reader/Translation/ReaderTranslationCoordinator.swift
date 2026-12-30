@@ -15,7 +15,28 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
     private weak var nextAttempt: UIImage?
     private var prefetching = false
     private var ready: ([PageTextBlock], [String])?
-    private var used = false
+    private var aheadTask: Task<Void, Never>?
+    private weak var leading: UIImage?
+    private var lastChange: TimeInterval?
+    private var interval = TimeInterval.infinity
+
+    private var policy: TranslationWorkPolicy {
+        let info = ProcessInfo.processInfo
+        return TranslationWorkPolicy(interval: interval, thermal: info.thermalState, lowPower: info.isLowPowerModeEnabled)
+    }
+
+    func powerChanged() {
+        if policy.nextDelay == nil {
+            warmup?.cancel()
+            aheadTask?.cancel()
+            if prefetching || (automaticJob && policy.automaticDelay == nil) {
+                cancel(retryOnReturn: true)
+                nextAttempt = nil
+            }
+            if job == nil || automaticJob { preparation.retainOnly(automaticImage.map { [$0] } ?? []) }
+        }
+        schedule()
+    }
 
     private var nextImage: UIImage? {
         (owner?.reader as? ReaderPagedViewController)?.nextTranslationImage
@@ -34,6 +55,10 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
     func stop() {
         cancel(retryOnReturn: true)
         warmup?.cancel()
+        aheadTask?.cancel()
+        leading = nil
+        lastChange = nil
+        interval = .infinity
         preparation.reset()
         nextAttempt = nil
         ready = nil
@@ -81,31 +106,69 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
     }
 
     func schedule() {
-        if ready != nil, canPrepare, let view = visibleImages.first(where: { $0.image === nextAttempt }) {
+        warmup?.cancel()
+        aheadTask?.cancel()
+        debounce?.cancel()
+        guard activeConfig.warmsUp || activeConfig.automaticallyTranslates else { return }
+        guard canPrepare, !paused else { return }
+        let visible = visibleImages
+        let images = visible.compactMap(\.image)
+        guard let first = images.first else {
+            if automaticJob { cancel(retryOnReturn: true) }
+            if job == nil { preparation.reset() }
+            return
+        }
+        if first !== leading {
+            let now = ProcessInfo.processInfo.systemUptime
+            if let lastChange { interval = now - lastChange }
+            lastChange = now
+            leading = first
+            if automaticJob, let automaticImage, !images.contains(where: { $0 === automaticImage }) {
+                cancel(retryOnReturn: true)
+                nextAttempt = nil
+            }
+            if job == nil || automaticJob { preparation.retainOnly(images) }
+        }
+        if ready != nil, let view = visible.first(where: { $0.image === nextAttempt }) {
             displayPrepared(on: view)
         }
-        if activeConfig.warmsUp && (used || PageTranslationConfig.configured) {
-            warmup?.cancel()
+        let limits = policy
+        if activeConfig.warmsUp, let delay = limits.warmupDelay {
             warmup = Task { [weak self] in
-                do { try await Task.sleep(nanoseconds: 75_000_000) } catch { return }
-                guard let self, self.canPrepare else { return }
-                var images = self.visibleImages.compactMap(\.image)
-                guard !images.isEmpty else { return }
-                if let next = self.nextImage { images.append(next) }
-                self.preparation.prepare(images, source: self.activeConfig.source)
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000) } catch { return }
+                self?.prepareVisible(includeNext: false)
             }
         }
-        guard activeConfig.automaticallyTranslates, !paused else { return }
-        debounce?.cancel()
-        debounce = Task { [weak self] in
-            do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return }
-            self?.translateVisible()
+        if activeConfig.automaticallyTranslates, let delay = limits.automaticDelay {
+            debounce = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000) } catch { return }
+                self?.translateVisible()
+            }
+        }
+        if activeConfig.warmsUp || activeConfig.translatesNext, let delay = limits.nextDelay {
+            aheadTask = Task { [weak self] in
+                do { try await Task.sleep(nanoseconds: delay * 1_000_000) } catch { return }
+                guard let self, self.canPrepare, self.policy.nextDelay != nil else { return }
+                if self.activeConfig.warmsUp { self.prepareVisible(includeNext: true) }
+                if self.activeConfig.translatesNext { self.translateVisible(allowAhead: true) }
+            }
         }
     }
 
-    private func translateVisible() {
+    private func prepareVisible(includeNext: Bool) {
+        guard canPrepare, policy.warmupDelay != nil, job == nil || automaticJob else { return }
+        var images = visibleImages.compactMap(\.image)
+        guard !images.isEmpty else { return }
+        if let next = nextImage, includeNext || preparation.work(for: next, source: activeConfig.source) != nil {
+            images.append(next)
+        }
+        if let automaticImage, !images.contains(where: { $0 === automaticImage }) { images.append(automaticImage) }
+        preparation.prepare(images, source: activeConfig.source, diskCache: activeConfig.caches)
+    }
+
+    private func translateVisible(allowAhead: Bool = false) {
         guard let owner, owner.presentedViewController == nil, UIApplication.shared.applicationState == .active,
-              activeConfig.automaticallyTranslates, !paused else { return }
+              activeConfig.automaticallyTranslates, policy.automaticDelay != nil, !paused else { return }
         let images = visibleImages
         if job != nil {
             guard automaticJob else { return }
@@ -125,7 +188,7 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
             start(view, image: image, config: activeConfig, automatic: true)
             return
         }
-        guard activeConfig.translatesNext, !images.isEmpty, let next = nextImage,
+        guard allowAhead, policy.nextDelay != nil, activeConfig.translatesNext, !images.isEmpty, let next = nextImage,
               next !== nextAttempt, !images.contains(where: { $0.image === next }) else { return }
         nextAttempt = next
         ready = nil
@@ -189,6 +252,7 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
             attempted.removeObject(forKey: automaticView)
         }
         debounce?.cancel()
+        aheadTask?.cancel()
         debounce = nil
         job = nil
         previewOverlay?.removeFromSuperview()
@@ -223,7 +287,6 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
 
     private func start(_ imageView: UIImageView?, image: UIImage, config: PageTranslationConfig, automatic: Bool) {
         guard let owner else { return }
-        used = true
         let ahead = imageView == nil
         prefetching = ahead
         if automatic {
@@ -242,8 +305,8 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
         let timing = PageTranslationTiming()
         let id = UUID()
         job = id
-        if config.warmsUp && preparation.work(for: image, source: config.source) == nil {
-            preparation.prepare([image], source: config.source)
+        if config.warmsUp && policy.warmupDelay != nil && preparation.work(for: image, source: config.source) == nil {
+            preparation.prepare([image], source: config.source, diskCache: config.caches)
         }
         let work = preparation.work(for: image, source: config.source)
         let view = PageTranslationProgress(
@@ -266,12 +329,11 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
             }, canSend: { [weak self, weak imageView] in
                 guard let self, self.job == id, config == PageTranslationConfig.current else { return false }
                 if ahead {
-                    return self.canPrepare && config.translatesNext &&
+                    return self.canPrepare && self.policy.nextDelay != nil && config.translatesNext &&
                         (self.nextImage === image || self.visibleImages.contains { $0.image === image })
                 }
                 guard let imageView, imageView.image === image else { return false }
-                if automatic && (!self.visibleImages.contains(imageView) || self.owner?.presentedViewController != nil
-                    || UIApplication.shared.applicationState != .active) {
+                if automatic && (self.policy.automaticDelay == nil || !self.canPrepare || !self.visibleImages.contains(imageView)) {
                     self.attempted.removeObject(forKey: imageView)
                     return false
                 }

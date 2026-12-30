@@ -153,6 +153,7 @@ struct PageTranslationSettings: View {
             Button(NSLocalizedString(cacheCleared ? "PAGE_TRANSLATION_CLEARED" : "PAGE_TRANSLATION_CLEAR")) {
                 Task {
                     do {
+                        try await PageRecognitionStore.shared.clear()
                         try await TranslationCache.shared.clear()
                         cacheCleared = true
                     } catch {

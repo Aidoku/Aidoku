@@ -2,10 +2,10 @@ import UIKit
 import Vision
 
 /// Text boxes use normalized, top-left coordinates in the displayed image.
-struct PageTextBlock: Equatable {
+struct PageTextBlock: Equatable, Codable {
     let text: String
     let rect: CGRect
-    enum Style { case dialogue, heading, paragraph, reading }
+    enum Style: String, Codable { case dialogue, heading, paragraph, reading }
     var interior: CGRect?
     var style: Style = .dialogue
     var alternatives: [CGRect] = []
@@ -14,10 +14,13 @@ struct PageTextBlock: Equatable {
 enum PageTextRecognition {
     private static let cache = PageRecognitionCache()
 
-    static func recognize(_ image: UIImage, source: String) async throws -> [PageTextBlock] {
+    static func recognize(_ image: UIImage, source: String, diskCache: Bool = false) async throws -> [PageTextBlock] {
         try Task.checkCancellation()
         if let hit = await cache.blocks(image, source: source) { return hit }
-        let result = try await analyze(image, source: source)
+        let result = try await PageRecognitionStore.shared.recognize(image, source: source, diskCache: diskCache) {
+            if let hit = await cache.blocks(image, source: source) { return hit }
+            return try await analyze(image, source: source)
+        }
         try Task.checkCancellation()
         await cache.store(result, image: image, source: source)
         return result

@@ -46,19 +46,21 @@ actor TranslationCache {
             try manager.createDirectory(at: folder, withIntermediateDirectories: true)
             try data.write(to: file, options: [.atomic, .completeFileProtection])
             defer { writes += 1 }
-            if writes % 16 == 0 {
-                let files = try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
-                if files.count > capacity {
-                    let dates = files.map { url in
-                        (url, (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
-                    }
-                    for entry in dates.sorted(by: { $0.1 > $1.1 }).dropFirst(capacity) {
-                        try? manager.removeItem(at: entry.0)
-                    }
-                }
-            }
+            if writes.isMultiple(of: 16) { try Self.trim(folder, capacity: capacity) }
         } catch {
             // A full disk or a locked device must never turn a valid translation into a failure.
+        }
+    }
+
+    static func trim(_ folder: URL, capacity: Int) throws {
+        let manager = FileManager.default
+        let files = try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])
+        guard files.count > capacity else { return }
+        let dates = files.map { url in
+            (url, (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
+        }
+        for entry in dates.sorted(by: { $0.1 > $1.1 }).dropFirst(capacity) {
+            try? manager.removeItem(at: entry.0)
         }
     }
 

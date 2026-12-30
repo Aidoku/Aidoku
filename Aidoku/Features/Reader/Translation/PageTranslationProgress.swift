@@ -37,7 +37,7 @@ struct PageTranslationProgress: View {
                     recognized = try await prepared.value
                 } else {
                     try Task.checkCancellation()
-                    recognized = try await PageTextRecognition.recognize(image, source: config.source)
+                    recognized = try await PageTextRecognition.recognize(image, source: config.source, diskCache: config.caches)
                 }
                 try Task.checkCancellation()
                 timing.recognized()

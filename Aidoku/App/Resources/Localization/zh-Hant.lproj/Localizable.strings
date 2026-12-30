@@ -883,10 +883,10 @@
 "PAGE_TRANSLATION_REVOKE" = "已在本機登出，未能確認遠端授權已撤銷。請在 ChatGPT 設定中檢查授權。";
 "PAGE_TRANSLATION_WARM" = "預先辨識目前頁面與下一頁";
 "PAGE_TRANSLATION_STREAM" = "逐一顯示對話框譯文";
-"PAGE_TRANSLATION_CACHE" = "快取譯文";
-"PAGE_TRANSLATION_CLEAR" = "清除譯文快取";
-"PAGE_TRANSLATION_CLEARED" = "已清除譯文快取";
-"PAGE_TRANSLATION_WARM_HINT" = "預先辨識只在本機進行。隱私模式下不讀寫本機譯文快取。逐一顯示譯文需要翻譯服務支援串流回覆。";
+"PAGE_TRANSLATION_CACHE" = "快取辨識結果和譯文";
+"PAGE_TRANSLATION_CLEAR" = "清除辨識和譯文快取";
+"PAGE_TRANSLATION_CLEARED" = "已清除辨識和譯文快取";
+"PAGE_TRANSLATION_WARM_HINT" = "本機預先辨識預設跟隨自動翻譯，可單獨開關。低耗電模式或裝置升溫時暫停預先處理。快取含辨識原文、位置和譯文，不儲存圖片。隱私模式不讀寫磁碟快取。逐一顯示譯文需要服務支援串流回覆。";
 "PAGE_TRANSLATION_PREFETCH" = "預先翻譯下一頁";
 "PAGE_TRANSLATION_PREFETCH_HINT" = "僅在開啟自動翻譯時，預先翻譯本章已載入的下一頁。可能在翻頁前傳送文字並消耗訂閱額度或產生 API 費用。";
 "PAGE_TRANSLATION_EFFORT" = "推理程度";

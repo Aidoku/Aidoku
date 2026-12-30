@@ -317,6 +317,11 @@ class ReaderViewController: BaseObservingViewController {
         addObserver(forName: PageTranslationConfig.changed) { [weak self] _ in
             self?.translation.settingsChanged()
         }
+        for name in [ProcessInfo.thermalStateDidChangeNotification, Notification.Name.NSProcessInfoPowerStateDidChange] {
+            addObserver(forName: name) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.translation.powerChanged() }
+            }
+        }
         addObserver(forName: UIApplication.didEnterBackgroundNotification) { [weak self] _ in
             self?.translation.background()
         }

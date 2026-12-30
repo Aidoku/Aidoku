@@ -63,10 +63,9 @@ struct PageTranslationConfig: Codable, Equatable {
     }
 
     var previews: Bool { provider == .chatGPT ? preview != false : provider == .api && preview == true }
-    var warmsUp: Bool { provider != .shortcut && warmup != false }
+    var warmsUp: Bool { provider != .shortcut && (warmup ?? automaticallyTranslates) }
     var caches: Bool { provider != .shortcut && cache != false }
     var translatesNext: Bool { automaticallyTranslates && prefetch == true }
-    static var configured: Bool { UserDefaults.standard.data(forKey: settingsKey) != nil }
 
     var automaticallyTranslates: Bool {
         automatic == true && provider != .shortcut && (provider != .chatGPT || chatModel?.isEmpty == false)

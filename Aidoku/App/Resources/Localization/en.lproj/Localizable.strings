@@ -962,10 +962,10 @@
 "PAGE_TRANSLATION_REVOKE" = "Signed out locally. Revocation was not confirmed. Check access in ChatGPT settings.";
 "PAGE_TRANSLATION_WARM" = "Recognize this page and the next in advance";
 "PAGE_TRANSLATION_STREAM" = "Show translations bubble by bubble";
-"PAGE_TRANSLATION_CACHE" = "Cache translations";
-"PAGE_TRANSLATION_CLEAR" = "Clear translation cache";
-"PAGE_TRANSLATION_CLEARED" = "Translation cache cleared";
-"PAGE_TRANSLATION_WARM_HINT" = "Recognition runs on this device. Private mode skips the local translation cache. Bubble previews require streaming support from your provider.";
+"PAGE_TRANSLATION_CACHE" = "Cache recognized text and translations";
+"PAGE_TRANSLATION_CLEAR" = "Clear recognition and translation caches";
+"PAGE_TRANSLATION_CLEARED" = "Recognition and translation caches cleared";
+"PAGE_TRANSLATION_WARM_HINT" = "On-device recognition follows automatic translation unless set separately. Preloading pauses in Low Power Mode or when the device warms up. The cache stores recognized text, positions and translations, without images. Private mode skips disk caching. Bubble previews require streaming support.";
 "PAGE_TRANSLATION_PREFETCH" = "Translate the next page in advance";
 "PAGE_TRANSLATION_PREFETCH_HINT" = "With automatic translation on, translate one loaded page ahead in this chapter. This may send text and use subscription credits or incur API charges before you turn the page.";
 "PAGE_TRANSLATION_EFFORT" = "Reasoning effort";
