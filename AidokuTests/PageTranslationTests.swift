@@ -15,6 +15,40 @@ struct PageTranslationTests {
         #expect(blocks.first?.rect == CGRect(x: 10, y: 10, width: 60, height: 28))
     }
 
+    @Test func verticalBalloons() async throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let page = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 400), format: format).image { context in
+            UIColor.gray.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 400, height: 400))
+            for x in [50, 120] {
+                UIColor.white.setFill()
+                context.fill(CGRect(x: x, y: 50, width: 68, height: 150))
+                UIColor.black.setFill()
+                for y in stride(from: 70, through: 170, by: 20) {
+                    for column in [x + 12, x + 39] {
+                        context.fill(CGRect(x: column, y: y, width: 13, height: 9))
+                    }
+                }
+            }
+        }
+        let bitmap = try #require(page.cgImage)
+        let regions = PageBubbleRegions.detect(in: bitmap)
+        #expect(regions.count == 2)
+        let lines = [50, 120].flatMap { x in
+            [
+                PageTextBlock(text: "三四", rect: CGRect(x: x + 39, y: 126, width: 13, height: 53)),
+                PageTextBlock(text: "五六", rect: CGRect(x: x + 12, y: 70, width: 13, height: 109)),
+                PageTextBlock(text: "一二", rect: CGRect(x: x + 39, y: 70, width: 13, height: 53))
+            ]
+        }
+        let blocks = try await PageTextRecognition.groupBubbles(lines, regions: regions, in: bitmap, source: "ja")
+        #expect(blocks.map(\.text) == ["一二三四五六", "一二三四五六"])
+        let first = try #require(blocks.first)
+        let last = try #require(blocks.last)
+        #expect(first.rect.maxX < last.rect.minX)
+    }
+
     @Test func reorderAndValidateResponse() throws {
         let fence = String(repeating: "\u{60}", count: 3)
         let reply = fence + "json\n" + #"{"1":" 世界 ", "0":"你好"}"# + "\n" + fence

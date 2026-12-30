@@ -45,7 +45,7 @@ final class ReaderTranslationCoordinator: NSObject, UIAdaptivePresentationContro
         guard activeConfig.automaticallyTranslates, !paused else { return }
         debounce?.cancel()
         debounce = Task { [weak self] in
-            do { try await Task.sleep(nanoseconds: 450_000_000) } catch { return }
+            do { try await Task.sleep(nanoseconds: 200_000_000) } catch { return }
             self?.translateVisible()
         }
     }

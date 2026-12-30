@@ -12,24 +12,18 @@ import Vision
 extension TextRecognizer {
     func analyze(_ image: UIImage, language: String?) async {
         guard let cgImage = image.cgImage else { return }
-        let recognizedObservations = await recognizeObservations(in: cgImage, language: language)
+        let recognizedObservations = await recognizeObservations(in: image, bitmap: cgImage, language: language)
         guard !Task.isCancelled else { return }
         observations = recognizedObservations
         rebuildClusterCache()
     }
 
-    private func recognizeObservations(in cgImage: CGImage, language: String?) async -> [OCRObservation] {
-        var request = RecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        let restrictOCRLanguages = AppSettings.dictionary.restrictOCRLanguages.get()
-        if restrictOCRLanguages, let language {
-            request.recognitionLanguages = [Locale.Language(identifier: language)]
-        }
-        request.automaticallyDetectsLanguage = !restrictOCRLanguages
-        request.usesLanguageCorrection = true
-
+    private func recognizeObservations(in image: UIImage, bitmap: CGImage, language: String?) async -> [OCRObservation] {
+        let restricted = AppSettings.dictionary.restrictOCRLanguages.get()
         do {
-            let results = try await request.perform(on: cgImage)
+            let results = try await ReaderTextAnalysis.shared.observations(
+                for: image, bitmap: bitmap, language: restricted ? language : nil
+            )
             return results.compactMap { observation in
                 guard
                     let candidate = observation.topCandidates(1).first,

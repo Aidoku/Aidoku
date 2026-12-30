@@ -8,7 +8,18 @@ struct PageTextBlock: Equatable {
 }
 
 enum PageTextRecognition {
+    private static let cache = PageRecognitionCache()
+
     static func recognize(_ image: UIImage, source: String) async throws -> [PageTextBlock] {
+        try Task.checkCancellation()
+        if let hit = await cache.blocks(image, source: source) { return hit }
+        let result = try await analyze(image, source: source)
+        try Task.checkCancellation()
+        await cache.store(result, image: image, source: source)
+        return result
+    }
+
+    private static func analyze(_ image: UIImage, source: String) async throws -> [PageTextBlock] {
         let bitmap: CGImage?
         if image.imageOrientation == .up {
             bitmap = image.cgImage
@@ -22,7 +33,7 @@ enum PageTextRecognition {
         guard let bitmap else { throw PageTranslationError.image }
         let width = CGFloat(bitmap.width)
         let height = CGFloat(bitmap.height)
-        var lines: [PageTextBlock] = []
+        var blocks: [PageTextBlock] = []
         // Keep small lettering readable even on very long webtoon strips.
         let step = max(1400, min(3200, bitmap.width * 2))
         for start in stride(from: 0, to: bitmap.height, by: step) {
@@ -30,37 +41,60 @@ enum PageTextRecognition {
             let end = min(start + step, bitmap.height)
             let top = max(0, start - step / 5)
             let bottom = min(bitmap.height, end + step / 5)
+            let full = top == 0 && bottom == bitmap.height
             let tile = CGRect(x: 0, y: CGFloat(top), width: width, height: CGFloat(bottom - top))
-            guard let crop = bitmap.cropping(to: tile) else { throw PageTranslationError.image }
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
-            request.minimumTextHeight = 0.006
-            if source.isEmpty {
-                if #available(iOS 16.0, *) { request.automaticallyDetectsLanguage = true }
-            } else {
-                let languages = try request.supportedRecognitionLanguages()
-                guard let language = languages.first(where: { $0 == source || $0.hasPrefix(source + "-") }) else {
-                    throw PageTranslationError.language
-                }
-                request.recognitionLanguages = [language]
-            }
-            try VNImageRequestHandler(cgImage: crop).perform([request])
-            for observation in request.results ?? [] {
-                guard let candidate = observation.topCandidates(1).first else { continue }
-                let text = candidate.string.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty else { continue }
-                let box = observation.boundingBox
-                let rect = CGRect(x: box.minX * width, y: tile.minY + (1 - box.maxY) * tile.height,
-                                  width: box.width * width, height: box.height * tile.height)
-                guard rect.midY >= CGFloat(start), rect.midY < CGFloat(end), rect.width > 0, rect.height > 0 else { continue }
-                lines.append(.init(text: text, rect: rect))
+            guard let crop = full ? bitmap : bitmap.cropping(to: tile) else { throw PageTranslationError.image }
+            let original = full && image.imageOrientation == .up ? image : nil
+            let grouped = try await recognizeTile(crop, source: source, original: original)
+            for block in grouped {
+                let rect = block.rect.offsetBy(dx: 0, dy: tile.minY)
+                guard rect.midY >= CGFloat(start), rect.midY < CGFloat(end) else { continue }
+                blocks.append(.init(text: block.text, rect: rect))
             }
         }
-        try Task.checkCancellation()
-        let blocks = group(lines)
         guard !blocks.isEmpty else { throw PageTranslationError.empty }
         return blocks.map { .init(text: $0.text, rect: $0.rect.applying(.init(scaleX: 1 / width, y: 1 / height))) }
+    }
+
+    static func read(_ bitmap: CGImage, source: String, original: UIImage? = nil) async throws -> [PageTextBlock] {
+        let width = CGFloat(bitmap.width), height = CGFloat(bitmap.height)
+        func line(_ string: String?, _ box: CGRect) -> PageTextBlock? {
+            guard let text = string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty, !box.isEmpty else { return nil }
+            let rect = CGRect(x: box.minX * width, y: (1 - box.maxY) * height, width: box.width * width, height: box.height * height)
+            return .init(text: text, rect: rect)
+        }
+
+        if #available(iOS 18.0, *) {
+            let language = source.isEmpty ? nil : source
+            if let language {
+                let supported = RecognizeTextRequest().supportedRecognitionLanguages
+                guard supported.contains(where: { $0.languageCode == Locale.Language(identifier: language).languageCode }) else {
+                    throw PageTranslationError.language
+                }
+            }
+            let observations: [RecognizedTextObservation]
+            if let original {
+                observations = try await ReaderTextAnalysis.shared.observations(for: original, bitmap: bitmap, language: language)
+            } else {
+                observations = try await ReaderTextAnalysis.read(bitmap, language: language)
+            }
+            return observations.compactMap { line($0.topCandidates(1).first?.string, $0.boundingBox.cgRect) }
+        }
+
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = true
+        if source.isEmpty {
+            if #available(iOS 16.0, *) { request.automaticallyDetectsLanguage = true }
+        } else {
+            let languages = try request.supportedRecognitionLanguages()
+            guard let language = languages.first(where: { $0 == source || $0.hasPrefix(source + "-") }) else {
+                throw PageTranslationError.language
+            }
+            request.recognitionLanguages = [language]
+        }
+        try VNImageRequestHandler(cgImage: bitmap).perform([request])
+        return (request.results ?? []).compactMap { line($0.topCandidates(1).first?.string, $0.boundingBox) }
     }
 
     // Compare line spacing in pixels, not normalized units. A narrow gutter between
@@ -101,5 +135,25 @@ enum PageTextRecognition {
         let span = vertical ? min(a.height, b.height) : min(a.width, b.width)
         let spacing = vertical ? -overlapX : -overlapY
         return largest < 2 * thickness && overlap > span * 0.45 && spacing < thickness * 0.85
+    }
+}
+
+private actor PageRecognitionCache {
+    private struct Entry {
+        weak var image: UIImage?
+        let source: String
+        let blocks: [PageTextBlock]
+    }
+
+    private var entries: [Entry] = []
+
+    func blocks(_ image: UIImage, source: String) -> [PageTextBlock]? {
+        entries.removeAll { $0.image == nil }
+        return entries.first { $0.image === image && $0.source == source }?.blocks
+    }
+
+    func store(_ blocks: [PageTextBlock], image: UIImage, source: String) {
+        if entries.count >= 6 { entries.removeFirst() }
+        entries.append(Entry(image: image, source: source, blocks: blocks))
     }
 }
