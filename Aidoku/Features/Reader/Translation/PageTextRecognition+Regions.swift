@@ -56,7 +56,8 @@ extension PageTextRecognition {
     }
 
     static func recognizeTile(_ bitmap: CGImage, source: String, original: UIImage?) async throws -> [PageTextBlock] {
-        let regions = PageBubbleRegions.detect(in: bitmap)
+        let backgrounds = PageBubbleRegions.detect(in: bitmap, includingSparse: true)
+        let regions = backgrounds.filter { !$0.sparse }
         try Task.checkCancellation()
         var firstPass: [Int: [PageTextBlock]]?
         if #available(iOS 18.0, *), let original,
@@ -72,13 +73,33 @@ extension PageTextRecognition {
                 guard bubble.vertical, bubble.hasDialogue, !bubble.needsRetry else { return nil }
                 return bubble.block()
             }
-            if result.count == regions.count { return orderedBlocks(result) }
+            if result.count == regions.count { return layout(orderedBlocks(result), in: backgrounds) }
             firstPass = packed
         }
         try Task.checkCancellation()
         let lines = try await read(bitmap, source: source, original: original)
         try Task.checkCancellation()
-        return try await groupBubbles(lines, regions: regions, in: bitmap, source: source, firstPass: firstPass)
+        if let paragraphs = document(lines, width: CGFloat(bitmap.width)) { return paragraphs }
+        let blocks = try await groupBubbles(lines, regions: regions, in: bitmap, source: source, firstPass: firstPass)
+        return layout(blocks, in: backgrounds)
+    }
+
+    // Keep OCR geometry for ordering and masking. Only expand a single, isolated dialogue.
+    static func layout(_ blocks: [PageTextBlock], in regions: [PageBubbleRegions.Region]) -> [PageTextBlock] {
+        var result = blocks
+        for region in regions where region.interior != region.ink || !region.alternatives.isEmpty {
+            let area = region.interior
+            let occupied = region.alternatives.reduce(area.union(region.ink)) { $0.union($1) }
+            let matches = blocks.indices.filter { occupied.intersects(blocks[$0].rect) }
+            guard matches.count == 1, let index = matches.first,
+                  occupied.insetBy(dx: -1, dy: -1).contains(blocks[index].rect), region.ink.intersects(blocks[index].rect),
+                  !result.contains(where: { item in
+                      item.interior?.intersects(occupied) == true || item.alternatives.contains(where: occupied.intersects)
+                  }) else { continue }
+            if area != region.ink { result[index].interior = area }
+            result[index].alternatives = region.alternatives
+        }
+        return result
     }
 
     static func groupBubbles(

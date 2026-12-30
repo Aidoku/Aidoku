@@ -5,6 +5,10 @@ import Vision
 struct PageTextBlock: Equatable {
     let text: String
     let rect: CGRect
+    enum Style { case dialogue, heading, paragraph, reading }
+    var interior: CGRect?
+    var style: Style = .dialogue
+    var alternatives: [CGRect] = []
 }
 
 enum PageTextRecognition {
@@ -49,11 +53,17 @@ enum PageTextRecognition {
             for block in grouped {
                 let rect = block.rect.offsetBy(dx: 0, dy: tile.minY)
                 guard rect.midY >= CGFloat(start), rect.midY < CGFloat(end) else { continue }
-                blocks.append(.init(text: block.text, rect: rect))
+                let interior = block.interior?.offsetBy(dx: 0, dy: tile.minY)
+                let alternatives = block.alternatives.map { $0.offsetBy(dx: 0, dy: tile.minY) }
+                blocks.append(.init(text: block.text, rect: rect, interior: interior, style: block.style, alternatives: alternatives))
             }
         }
         guard !blocks.isEmpty else { throw PageTranslationError.empty }
-        return blocks.map { .init(text: $0.text, rect: $0.rect.applying(.init(scaleX: 1 / width, y: 1 / height))) }
+        let scale = CGAffineTransform(scaleX: 1 / width, y: 1 / height)
+        return blocks.map { block in
+            .init(text: block.text, rect: block.rect.applying(scale), interior: block.interior?.applying(scale),
+                  style: block.style, alternatives: block.alternatives.map { $0.applying(scale) })
+        }
     }
 
     static func read(_ bitmap: CGImage, source: String, original: UIImage? = nil) async throws -> [PageTextBlock] {

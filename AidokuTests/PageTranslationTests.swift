@@ -49,6 +49,77 @@ struct PageTranslationTests {
         #expect(first.rect.maxX < last.rect.minX)
     }
 
+    @MainActor
+    @Test func sparseBubbleUsesEmptySpace() throws {
+        let size = CGSize(width: 390, height: 550)
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            UIColor.gray.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor.white.setFill()
+            UIBezierPath(ovalIn: CGRect(x: 80, y: 50, width: 38, height: 88)).fill()
+            UIColor.black.setFill()
+            for y in [88, 94, 100] {
+                for x in [96, 101] { context.fill(CGRect(x: x, y: y, width: 2, height: 2)) }
+            }
+        }
+        let bitmap = try #require(image.cgImage)
+        let regions = PageBubbleRegions.detect(in: bitmap, includingSparse: true)
+        let region = try #require(regions.first)
+        let original = PageTextBlock(text: "a", rect: region.ink)
+        let blocks = PageTextRecognition.layout([original], in: regions)
+        let inside = try #require(blocks.first?.interior)
+        #expect(region.bounds.contains(inside))
+        #expect(inside.height > region.ink.height * 2)
+        #expect(PageTextRecognition.layout([original, original], in: regions).allSatisfy { $0.interior == nil })
+        let scale = CGAffineTransform(scaleX: 1 / CGFloat(bitmap.width), y: 1 / CGFloat(bitmap.height))
+        let block = PageTextBlock(text: "a", rect: region.ink.applying(scale), interior: inside.applying(scale))
+        let view = UIImageView(image: image)
+        let overlay = PageTranslationOverlay(imageView: view, blocks: [block], translations: [""], config: .init())
+        overlay.reveal("今天一起去散步吧", at: 0)
+        overlay.layoutIfNeeded()
+        let label = try #require(overlay.subviews.first as? UILabel)
+        #expect(label.font.pointSize >= 9)
+        #expect(label.sizeThatFits(.init(width: label.bounds.width, height: 1000)).height <= label.bounds.height)
+        let displayed = region.bounds.applying(scale).applying(.init(scaleX: size.width, y: size.height))
+        #expect(displayed.contains(label.frame))
+    }
+
+    @Test func separateProfileHeadingsAndParagraphs() throws {
+        func row(_ text: String, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) -> PageTextBlock {
+            .init(text: text, rect: CGRect(x: 10, y: y, width: width, height: height))
+        }
+        let lines = [
+            row("みな", 10, 40, 20), row("美奈", 34, 100, 43),
+            row("First", 80, 210, 24), row("paragraph", 103, 200, 24),
+            row("Next", 144, 220, 24), row("paragraph", 166, 185, 24),
+            row("太郎", 210, 100, 43), row("Third", 257, 200, 24), row("paragraph", 280, 220, 24)
+        ]
+        let result = try #require(PageTextRecognition.document(lines, width: 400))
+        #expect(result.map(\.style) == [.reading, .heading, .paragraph, .paragraph, .heading, .paragraph])
+        #expect(result.map(\.text) == ["みな", "美奈", "First paragraph", "Next paragraph", "太郎", "Third paragraph"])
+        #expect(PageTextRecognition.document(Array(lines.prefix(3)), width: 400) == nil)
+    }
+
+    @MainActor
+    @Test func verticalColumnsAndLatinFallback() throws {
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 390, height: 600)).image { _ in }
+        let view = UIImageView(image: image)
+        let block = PageTextBlock(text: "Hi", rect: CGRect(x: 0.2, y: 0.3, width: 0.02, height: 0.12),
+                                  interior: CGRect(x: 0.18, y: 0.31, width: 0.063, height: 0.10))
+        let overlay = PageTranslationOverlay(imageView: view, blocks: [block], translations: [""], config: .init())
+        let label = try #require(overlay.subviews.first as? DialogueLabel)
+        #expect(label.maskLayer.isHidden)
+        overlay.reveal("我们今天一起去散步吧", at: 0)
+        overlay.layoutIfNeeded()
+        #expect(label.columns == 2)
+        #expect(label.font.pointSize >= 10)
+        #expect(label.maskLayer.frame.height > label.frame.height)
+        #expect(label.sizeThatFits(label.bounds.size).height <= label.bounds.height + 0.01)
+        overlay.reveal("Good morning", at: 0)
+        overlay.layoutIfNeeded()
+        #expect(label.columns == 0)
+    }
+
     @Test func reorderAndValidateResponse() throws {
         let fence = String(repeating: "\u{60}", count: 3)
         let reply = fence + "json\n" + #"{"1":" 世界 ", "0":"你好"}"# + "\n" + fence

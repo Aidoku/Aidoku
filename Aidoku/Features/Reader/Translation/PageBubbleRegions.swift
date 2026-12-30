@@ -7,9 +7,12 @@ enum PageBubbleRegions {
     struct Region {
         let bounds: CGRect
         let ink: CGRect
+        let interior: CGRect
+        let sparse: Bool
+        let alternatives: [CGRect]
     }
 
-    static func detect(in bitmap: CGImage) -> [Region] {
+    static func detect(in bitmap: CGImage, includingSparse: Bool = false) -> [Region] {
         let scale = min(1, 720 / CGFloat(bitmap.width), 1200 / CGFloat(bitmap.height))
         let width = Int(CGFloat(bitmap.width) * scale)
         let height = Int(CGFloat(bitmap.height) * scale)
@@ -90,11 +93,48 @@ enum PageBubbleRegions {
                 }
             }
             let inkWidth = maxX - minX + 1, inkHeight = maxY - minY + 1
-            guard inkWidth >= 7, inkHeight >= 7, count >= max(36, w * h / 30),
+            let sparse = count < max(36, w * h / 30)
+            guard inkWidth >= 7, inkHeight >= 7, count >= 12, includingSparse || !sparse,
                   count * 10 > inkWidth * inkHeight, count * 2 < inkWidth * inkHeight else { continue }
             let bounds = CGRect(x: x0, y: y0, width: w, height: h).applying(transform)
             let ink = CGRect(x: minX, y: minY, width: inkWidth, height: inkHeight).applying(transform)
-            regions.append(Region(bounds: bounds, ink: ink))
+            // Intersect contour spans so the usable rectangle stays inside curved edges.
+            // Try several heights: using the tips of an oval leaves too little width.
+            var interior = ink
+            for percent in stride(from: 5, through: 25, by: 4) {
+                let margin = max(2, h * percent / 100)
+                let rows = min(minY, y0 + margin)...max(maxY, y1 - margin)
+                guard let start = left[rows].max(), let end = right[rows].min(),
+                      start + 2 <= minX, end - 2 >= maxX else { continue }
+                var low = start + 2, high = end - 2
+                for x in low...high where top[x] + 2 > rows.lowerBound || bottom[x] - 2 < rows.upperBound {
+                    if x >= minX {
+                        high = x - 1
+                        break
+                    }
+                    low = x + 1
+                }
+                guard high >= maxX else { continue }
+                let columns = low...high
+                let candidate = CGRect(x: columns.lowerBound, y: rows.lowerBound,
+                                       width: columns.count, height: rows.count).applying(transform)
+                if candidate.width * candidate.height > interior.width * interior.height { interior = candidate }
+            }
+            // For tall balloons the first and last glyphs can reach the tips.
+            // Mask those separately and use the widest safe middle for columns.
+            var alternatives: [CGRect] = []
+            if h > w * 3 / 2 && inkHeight > inkWidth {
+                for percent in stride(from: 4, through: 30, by: 2) {
+                    let margin = h * percent / 100
+                    let rows = (y0 + margin)...(y1 - margin)
+                    guard let start = left[rows].max(), let end = right[rows].min(), end > start + 4 else { continue }
+                    let candidate = CGRect(x: start, y: rows.lowerBound, width: end - start + 1, height: rows.count)
+                        .applying(transform)
+                    guard candidate.contains(CGPoint(x: ink.midX, y: ink.midY)) else { continue }
+                    alternatives.append(candidate)
+                }
+            }
+            regions.append(Region(bounds: bounds, ink: ink, interior: interior, sparse: sparse, alternatives: alternatives))
         }
         return regions
     }
