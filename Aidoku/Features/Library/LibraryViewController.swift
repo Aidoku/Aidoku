@@ -58,6 +58,7 @@ class LibraryViewController: OldMangaCollectionViewController {
     private lazy var locked = viewModel.isCategoryLocked()
     private var ignoreOptionChange = false
     private var lastSearch: String?
+    private var recoveryTask: Task<Void, Never>?
 
     private let libraryUndoManager = UndoManager()
     override var undoManager: UndoManager { libraryUndoManager }
@@ -228,19 +229,36 @@ class LibraryViewController: OldMangaCollectionViewController {
         lockedStackView.button.addTarget(self, action: #selector(performUnlock), for: .touchUpInside)
         view.addSubview(lockedStackView)
 
-        // load data
-        Task {
-            // load categories
-            await viewModel.refreshCategories(skipDataLoad: true)
-            // refresh header
-            collectionView.collectionViewLayout = self.makeCollectionViewLayout()
-            updateNavbarItems()
+        emptyStackView.buttonText = NSLocalizedString("RETRY")
+        emptyStackView.addButtonTarget(self, action: #selector(retryLibrary))
+        retryLibrary()
+    }
 
-            // load library
-            await viewModel.loadLibrary()
-            updateEmptyStack()
-            updateLockState()
+    @objc private func retryLibrary() {
+        guard recoveryTask == nil else { return }
+        recoveryTask = Task {
+            defer { recoveryTask = nil }
+            await reloadLibraryAndCategories()
+            // Recheck an empty first snapshot once, including a store that was unavailable at launch.
+            guard viewModel.loadFailed || viewModel.actuallyEmpty else { return }
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            guard viewModel.loadFailed || viewModel.actuallyEmpty else { return }
+            CoreDataManager.shared.recoverLibraryStoreIfNeeded()
+            await reloadLibraryAndCategories()
         }
+    }
+
+    private func reloadLibraryAndCategories() async {
+        // load categories
+        await viewModel.refreshCategories(skipDataLoad: true)
+        // refresh header
+        collectionView.collectionViewLayout = self.makeCollectionViewLayout()
+        updateNavbarItems()
+
+        // load library
+        await viewModel.loadLibrary()
+        updateEmptyStack()
+        updateLockState()
     }
 
     override func constrain() {
@@ -320,6 +338,18 @@ class LibraryViewController: OldMangaCollectionViewController {
     }
 
     private func registerLibraryNotifications() {
+        for name in [
+            CoreDataManager.libraryStoreRecovered,
+            UIApplication.willEnterForegroundNotification,
+            UIApplication.protectedDataDidBecomeAvailableNotification
+        ] {
+            addObserver(forName: name) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.viewModel.loadFailed || self.viewModel.actuallyEmpty else { return }
+                    self.retryLibrary()
+                }
+            }
+        }
         addObserver(forName: .updateLibrary) { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
@@ -619,6 +649,13 @@ extension LibraryViewController {
     // updates library empty message
     // should be called when category changes and when library loads initially
     func updateEmptyStack() {
+        emptyStackView.showsButton = viewModel.loadFailed
+        if viewModel.loadFailed {
+            emptyStackView.imageSystemName = "exclamationmark.triangle"
+            emptyStackView.title = NSLocalizedString("LIBRARY_LOAD_FAILED")
+            emptyStackView.text = nil
+            return
+        }
         emptyStackView.imageSystemName = "books.vertical.fill"
         emptyStackView.title = viewModel.currentCategory == nil
             ? NSLocalizedString("LIBRARY_EMPTY")
@@ -784,7 +821,8 @@ extension LibraryViewController {
 
         // handle empty library or category
         if navigationItem.searchController?.searchBar.text?.isEmpty ?? true {
-            emptyStackView.isHidden = !snapshot.itemIdentifiers.isEmpty
+            if snapshot.numberOfItems == 0 { updateEmptyStack() }
+            emptyStackView.isHidden = snapshot.numberOfItems != 0
         }
         collectionView.isScrollEnabled = emptyStackView.isHidden && lockedStackView.isHidden
         collectionView.refreshControl = collectionView.isScrollEnabled ? refreshControl : nil

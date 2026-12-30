@@ -123,6 +123,39 @@ final class CoreDataManager: @unchecked Sendable {
         return container
     }
 
+    static func hasLibraryStore(in container: NSPersistentContainer) -> Bool {
+        container.persistentStoreCoordinator.persistentStores.contains { $0.configurationName == "Cloud" }
+    }
+
+    // Both library and history use the Cloud configuration even when iCloud is disabled.
+    // Keep the existing coordinator, contexts and any successfully loaded stores.
+    @MainActor
+    static func recoverLibraryStore(in container: NSPersistentContainer) -> Bool {
+        guard !hasLibraryStore(in: container),
+              let description = container.persistentStoreDescriptions.first(where: { $0.configuration == "Cloud" })
+        else { return false }
+
+        let descriptions = container.persistentStoreDescriptions
+        defer { container.persistentStoreDescriptions = descriptions }
+        container.persistentStoreDescriptions = [description]
+        container.loadPersistentStores { _, error in
+            if let error = error as NSError? {
+                LogManager.logger.error("Library store retry failed (\(error.domain) \(error.code))")
+            }
+        }
+        return hasLibraryStore(in: container)
+    }
+
+    static let libraryStoreRecovered = Notification.Name("Aidoku.libraryStoreRecovered")
+
+    @MainActor
+    func recoverLibraryStoreIfNeeded() {
+        if Self.recoverLibraryStore(in: container) {
+            NotificationCenter.default.post(name: .updateHistory, object: nil)
+            NotificationCenter.default.post(name: Self.libraryStoreRecovered, object: nil)
+        }
+    }
+
     @MainActor
     func save() {
         do {

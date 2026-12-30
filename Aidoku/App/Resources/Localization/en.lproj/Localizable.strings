@@ -72,6 +72,7 @@
 "LIBRARY" = "Library";
 "LIBRARY_SEARCH" = "Find in Library";
 "CATEGORY_SEARCH" = "Find in Category";
+"LIBRARY_LOAD_FAILED" = "Couldn’t load library";
 "LIBRARY_EMPTY" = "Library Empty";
 "LIBRARY_ADD_CONTENT" = "Add content from the browse tab.";
 "LIBRARY_ADJUST_FILTERS" = "Adjust your filters to see more content.";
