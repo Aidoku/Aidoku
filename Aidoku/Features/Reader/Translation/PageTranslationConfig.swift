@@ -6,6 +6,7 @@ enum PageTranslationError: String, LocalizedError {
     case empty = "PAGE_TRANSLATION_EMPTY"
     case language = "PAGE_TRANSLATION_LANGUAGE_ERROR"
     case configuration = "PAGE_TRANSLATION_CONFIG_ERROR"
+    case geminiKey = "PAGE_TRANSLATION_GEMINI_KEY"
     case keychain = "PAGE_TRANSLATION_KEY_ERROR"
     case response = "PAGE_TRANSLATION_INVALID"
     case shortcut = "PAGE_TRANSLATION_SHORTCUT_ERROR"
@@ -25,7 +26,7 @@ enum PageTranslationError: String, LocalizedError {
 
 struct PageTranslationConfig: Codable, Equatable {
     enum Provider: String, Codable {
-        case device, api, shortcut, chatGPT
+        case device, api, shortcut, chatGPT, gemini
     }
 
     var provider: Provider = {
@@ -48,6 +49,12 @@ struct PageTranslationConfig: Codable, Equatable {
     var cache: Bool?
     var prefetch: Bool?
 
+    var geminiModel: String?
+    static let geminiEndpoint = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    static let defaultGeminiModel = "gemini-3.1-flash-lite"
+    var remoteEndpoint: String { provider == .gemini ? Self.geminiEndpoint : endpoint }
+    var remoteModel: String { provider == .gemini ? (geminiModel ?? Self.defaultGeminiModel) : model }
+
     var isLuna: Bool {
         let slug = chatModel?.lowercased() ?? ""
         return slug == "gpt-5.6-luna" || slug.hasPrefix("gpt-5.6-luna-")
@@ -62,7 +69,7 @@ struct PageTranslationConfig: Codable, Equatable {
         }
     }
 
-    var previews: Bool { provider == .chatGPT ? preview != false : provider == .api && preview == true }
+    var previews: Bool { provider == .chatGPT || provider == .gemini ? preview != false : provider == .api && preview == true }
     var warmsUp: Bool { provider != .shortcut && (warmup ?? automaticallyTranslates) }
     var caches: Bool { provider != .shortcut && cache != false }
     var translatesNext: Bool { automaticallyTranslates && prefetch == true }
@@ -84,10 +91,10 @@ struct PageTranslationConfig: Codable, Equatable {
         switch provider {
             case .device:
                 if #unavailable(iOS 18) { throw PageTranslationError.local }
-            case .api:
-                guard let url = URL(string: endpoint), url.scheme == "https", url.host?.isEmpty == false,
+            case .api, .gemini:
+                guard let url = URL(string: remoteEndpoint), url.scheme == "https", url.host?.isEmpty == false,
                       url.user == nil, url.password == nil, url.fragment == nil, url.query == nil,
-                      !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                      !remoteModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 else { throw PageTranslationError.configuration }
             case .chatGPT:
                 guard !requireModel || chatModel?.isEmpty == false else { throw PageTranslationError.login }
@@ -118,6 +125,16 @@ struct PageTranslationConfig: Codable, Equatable {
             }
             saved.hasAPIKey = !apiKey.isEmpty
         }
+        if provider == .gemini {
+            if apiKey.isEmpty {
+                guard try !TranslationCredential.read(endpoint: Self.geminiEndpoint, account: "gemini").isEmpty else {
+                    throw PageTranslationError.geminiKey
+                }
+                saved.automatic = false
+                saved.prefetch = false
+            }
+            try TranslationCredential.store(apiKey, endpoint: Self.geminiEndpoint, account: "gemini")
+        }
         try saved.persist()
     }
 
@@ -128,6 +145,10 @@ struct PageTranslationConfig: Codable, Equatable {
         if enabled {
             guard saved.provider != .shortcut else { throw PageTranslationError.configuration }
             try saved.validate()
+            if saved.provider == .gemini,
+               try TranslationCredential.read(endpoint: geminiEndpoint, account: "gemini").isEmpty {
+                throw PageTranslationError.geminiKey
+            }
         } else {
             saved.prefetch = false
         }
@@ -148,15 +169,15 @@ enum TranslationCredential {
         let key: String
     }
 
-    static func read(endpoint: String) throws -> String {
-        guard let data = try data(account: "api") else { return "" }
+    static func read(endpoint: String, account: String = "api") throws -> String {
+        guard let data = try data(account: account) else { return "" }
         let entry = try JSONDecoder().decode(Entry.self, from: data)
         return entry.endpoint == endpoint ? entry.key : ""
     }
 
-    static func store(_ key: String, endpoint: String) throws {
+    static func store(_ key: String, endpoint: String, account: String = "api") throws {
         let data = key.isEmpty ? nil : try JSONEncoder().encode(Entry(endpoint: endpoint, key: key))
-        try write(data, account: "api")
+        try write(data, account: account)
     }
 
     private static func query(account: String) -> [String: Any] {

@@ -848,6 +848,8 @@
 "PAGE_TRANSLATION_DEVICE_HINT" = "使用 Apple 翻譯，需要 iOS 18 或以上版本。首次使用可能需要下載語言套件。圖片和文字均留在本機。";
 "PAGE_TRANSLATION_URL" = "完整 HTTPS 端點網址";
 "PAGE_TRANSLATION_MODEL" = "模型 ID";
+"PAGE_TRANSLATION_GEMINI_KEY" = "請在「整頁翻譯」中填寫 Google AI Studio 的 Gemini API 金鑰。";
+"PAGE_TRANSLATION_GEMINI_HINT" = "輸入 Google AI Studio 金鑰。辨識文字會傳送給 Google，依 Gemini API 配額和計費規則使用，不直接使用 Gemini 應用程式訂閱。清空金鑰並儲存可移除金鑰並關閉自動翻譯。";
 "PAGE_TRANSLATION_API_HINT" = "填寫相容 OpenAI 的完整 HTTPS 端點網址及模型 ID。僅傳送辨識出的文字，可能產生 API 費用。密鑰儲存於鑰匙圈。變更網址後需重新填寫密鑰，留空儲存可移除密鑰。";
 "PAGE_TRANSLATION_SHORTCUT_NAME" = "捷徑名稱";
 "PAGE_TRANSLATION_SHORTCUT_HINT" = "建立同名捷徑。將「捷徑輸入」傳給「使用模型」中的 ChatGPT 或已登入的 AI App，最後輸出模型回覆的純文字。翻譯時會跳轉至捷徑並傳入辨識文字。訂閱權益及額度由服務商決定。";

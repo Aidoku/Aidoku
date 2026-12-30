@@ -47,13 +47,15 @@ enum PageTranslationService {
 
     static func request(prompt: String, config: PageTranslationConfig, apiKey: String) throws -> URLRequest {
         try config.validate()
-        guard config.provider == .api, let url = URL(string: config.endpoint) else { throw PageTranslationError.configuration }
+        guard config.provider == .api || config.provider == .gemini,
+              let url = URL(string: config.remoteEndpoint) else { throw PageTranslationError.configuration }
+        if config.provider == .gemini && apiKey.isEmpty { throw PageTranslationError.geminiKey }
         var request = URLRequest(url: url, timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if !apiKey.isEmpty { request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization") }
         var fields: [String: Any] = [
-            "model": config.model,
+            "model": config.remoteModel,
             "messages": [["role": "user", "content": prompt]]
         ]
         if config.previews { fields["stream"] = true }
@@ -77,9 +79,11 @@ enum PageTranslationService {
                 result = try await ChatGPTPlan.shared.translate(input, model: model, effort: config.effort, update: config.previews ? update : nil)
             case .shortcut:
                 result = try await TranslationShortcut.shared.run(name: config.shortcut, prompt: input)
-            case .api:
-                let key = config.hasAPIKey ? try TranslationCredential.read(endpoint: config.endpoint) : ""
-                if config.hasAPIKey && key.isEmpty { throw PageTranslationError.keychain }
+            case .api, .gemini:
+                let needsKey = config.provider == .gemini || config.hasAPIKey
+                let account = config.provider == .gemini ? "gemini" : "api"
+                let key = needsKey ? try TranslationCredential.read(endpoint: config.remoteEndpoint, account: account) : ""
+                if config.provider == .api && needsKey && key.isEmpty { throw PageTranslationError.keychain }
                 let request = try request(prompt: input, config: config, apiKey: key)
                 let sessionOptions = options.copy() as? URLSessionConfiguration ?? .ephemeral
                 sessionOptions.httpShouldSetCookies = false

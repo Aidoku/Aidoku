@@ -237,3 +237,51 @@ struct TranslationEnergyTests {
         #expect(await activity.peak == 1)
     }
 }
+
+struct GeminiTranslationTests {
+    @Test func pinnedEndpointAndModel() throws {
+        var config = PageTranslationConfig(provider: .gemini, endpoint: "https://example.invalid/v1/chat/completions",
+                                           hasAPIKey: true, model: "custom", automatic: true, prefetch: true)
+        let saved = try config.preferences(planReady: false)
+        #expect(saved.automaticallyTranslates && saved.translatesNext && saved.previews)
+        let request = try PageTranslationService.request(prompt: "test", config: saved, apiKey: "fixture")
+        #expect(request.url?.absoluteString == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture")
+        let data = try #require(request.httpBody)
+        let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(body["model"] as? String == "gemini-3.1-flash-lite")
+        #expect(body["stream"] as? Bool == true)
+        #expect(throws: PageTranslationError.geminiKey) {
+            try PageTranslationService.request(prompt: "test", config: saved, apiKey: "")
+        }
+        config.geminiModel = "another"
+        config.preview = false
+        #expect(TranslationCache.key(["test"], config: config) != TranslationCache.key(["test"], config: saved))
+        let plain = try PageTranslationService.request(prompt: "test", config: config, apiKey: "fixture")
+        let plainData = try #require(plain.httpBody)
+        let payload = try #require(JSONSerialization.jsonObject(with: plainData) as? [String: Any])
+        #expect(payload["model"] as? String == "another")
+        #expect(payload["stream"] == nil)
+        config.geminiModel = " "
+        #expect(throws: PageTranslationError.configuration) { try config.validate() }
+        config.provider = .api
+        #expect(config.remoteModel == "custom" && config.remoteEndpoint == config.endpoint)
+        #expect(config.hasAPIKey)
+    }
+
+    @Test func independentCredentials() throws {
+        let endpoint = PageTranslationConfig.geminiEndpoint
+        let first = UUID().uuidString
+        let second = UUID().uuidString
+        defer {
+            try? TranslationCredential.store("", endpoint: endpoint, account: first)
+            try? TranslationCredential.store("", endpoint: endpoint, account: second)
+        }
+        try TranslationCredential.store("first", endpoint: endpoint, account: first)
+        try TranslationCredential.store("second", endpoint: endpoint, account: second)
+        #expect(try TranslationCredential.read(endpoint: endpoint, account: first) == "first")
+        #expect(try TranslationCredential.read(endpoint: "https://example.invalid", account: first).isEmpty)
+        try TranslationCredential.store("", endpoint: endpoint, account: first)
+        #expect(try TranslationCredential.read(endpoint: endpoint, account: second) == "second")
+    }
+}

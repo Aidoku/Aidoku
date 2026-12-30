@@ -927,6 +927,8 @@
 "PAGE_TRANSLATION_DEVICE_HINT" = "Apple Translation requires iOS 18 or later. You may need to download languages the first time. Text and images stay on this device.";
 "PAGE_TRANSLATION_URL" = "Full HTTPS endpoint";
 "PAGE_TRANSLATION_MODEL" = "Model ID";
+"PAGE_TRANSLATION_GEMINI_KEY" = "Add a Google AI Studio API key in Page Translation settings.";
+"PAGE_TRANSLATION_GEMINI_HINT" = "Enter a Google AI Studio API key. Recognized text goes to Google. Gemini API quotas and billing apply separately from the Gemini app subscription. Saving a blank key removes it and disables automatic translation.";
 "PAGE_TRANSLATION_API_HINT" = "Enter the full OpenAI-compatible HTTPS endpoint and model ID. Only recognized text is sent. API charges may apply. Keys are saved in Keychain. Re-enter the key after changing the URL. Save a blank key to remove it.";
 "PAGE_TRANSLATION_SHORTCUT_NAME" = "Shortcut name";
 "PAGE_TRANSLATION_SHORTCUT_HINT" = "Create a shortcut with this name. Pass Shortcut Input to Use Model (ChatGPT) or a signed-in AI app and return its plain text response. Aidoku opens Shortcuts with the recognized text. Account access and limits depend on the provider.";

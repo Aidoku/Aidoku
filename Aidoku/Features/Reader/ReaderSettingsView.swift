@@ -239,6 +239,7 @@ extension ReaderSettingsView {
         switch translationConfig.provider {
             case .device: return NSLocalizedString("PAGE_TRANSLATION_DEVICE")
             case .chatGPT: return NSLocalizedString("PAGE_TRANSLATION_CHATGPT")
+            case .gemini: return "Gemini API"
             case .api: return NSLocalizedString("PAGE_TRANSLATION_API")
             case .shortcut: return NSLocalizedString("PAGE_TRANSLATION_SHORTCUT")
         }

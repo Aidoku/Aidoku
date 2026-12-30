@@ -3,6 +3,8 @@ import SwiftUI
 struct PageTranslationSettings: View {
     @Environment(\.dismiss) private var dismiss
     @State private var config = PageTranslationConfig.current
+    @State private var geminiKey = ""
+    @State private var geminiLoaded = false
     @State private var apiKey = ""
     @State private var error: String?
     @State private var cacheCleared = false
@@ -25,6 +27,7 @@ struct PageTranslationSettings: View {
                         Text(NSLocalizedString("PAGE_TRANSLATION_DEVICE")).tag(PageTranslationConfig.Provider.device)
                     }
                     Text(NSLocalizedString("PAGE_TRANSLATION_CHATGPT")).tag(PageTranslationConfig.Provider.chatGPT)
+                    Text("Gemini API").tag(PageTranslationConfig.Provider.gemini)
                     Text(NSLocalizedString("PAGE_TRANSLATION_API")).tag(PageTranslationConfig.Provider.api)
                     Text(NSLocalizedString("PAGE_TRANSLATION_SHORTCUT")).tag(PageTranslationConfig.Provider.shortcut)
                 }
@@ -57,6 +60,24 @@ struct PageTranslationSettings: View {
                     planSection
                 case .device:
                     Section { Text(NSLocalizedString("PAGE_TRANSLATION_DEVICE_HINT")) }
+                case .gemini:
+                    Section {
+                        TextField(NSLocalizedString("PAGE_TRANSLATION_MODEL"), text: Binding(
+                            get: { config.geminiModel ?? PageTranslationConfig.defaultGeminiModel },
+                            set: { config.geminiModel = $0 }
+                        ))
+                        SecureField(NSLocalizedString("API_KEY"), text: $geminiKey)
+                            .disabled(!geminiLoaded)
+                        if let url = URL(string: "https://aistudio.google.com/apikey") {
+                            Link("Google AI Studio", destination: url)
+                        }
+                    } header: {
+                        Text("Gemini API")
+                    } footer: {
+                        Text(NSLocalizedString("PAGE_TRANSLATION_GEMINI_HINT"))
+                    }
+                    .textInputAutocapitalization(.never)
+                    .disableAutocorrection(true)
                 case .api:
                     Section {
                         TextField(NSLocalizedString("PAGE_TRANSLATION_URL"), text: $config.endpoint)
@@ -92,13 +113,14 @@ struct PageTranslationSettings: View {
             ToolbarItem(placement: .confirmationAction) {
                 Button(NSLocalizedString("SAVE")) {
                     do {
-                        try config.save(apiKey: apiKey.trimmingCharacters(in: .whitespacesAndNewlines), planReady: planReady)
+                        let key = config.provider == .gemini ? geminiKey : apiKey
+                        try config.save(apiKey: key.trimmingCharacters(in: .whitespacesAndNewlines), planReady: planReady)
                         dismiss()
                     } catch {
                         self.error = error.localizedDescription
                     }
                 }
-                .disabled((config.provider == .api && !keyLoaded) ||
+                .disabled((config.provider == .api && !keyLoaded) || (config.provider == .gemini && !geminiLoaded) ||
                     (config.provider == .chatGPT && plan.busy))
             }
         }
@@ -121,6 +143,14 @@ struct PageTranslationSettings: View {
                 await plan.restore()
                 selectModel()
             }
+            if config.provider == .gemini && !geminiLoaded {
+                do {
+                    geminiKey = try TranslationCredential.read(endpoint: PageTranslationConfig.geminiEndpoint, account: "gemini")
+                    geminiLoaded = true
+                } catch {
+                    self.error = error.localizedDescription
+                }
+            }
             guard config.provider == .api, !keyLoaded else { return }
             do {
                 if config.hasAPIKey { apiKey = try TranslationCredential.read(endpoint: config.endpoint) }
@@ -142,7 +172,7 @@ struct PageTranslationSettings: View {
             Toggle(NSLocalizedString("PAGE_TRANSLATION_WARM"), isOn: Binding(
                 get: { config.warmsUp }, set: { config.warmup = $0 }
             ))
-            if config.provider == .chatGPT || config.provider == .api {
+            if config.provider == .chatGPT || config.provider == .api || config.provider == .gemini {
                 Toggle(NSLocalizedString("PAGE_TRANSLATION_STREAM"), isOn: Binding(
                     get: { config.previews }, set: { config.preview = $0 }
                 ))

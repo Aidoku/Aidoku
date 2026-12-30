@@ -16,7 +16,7 @@ actor TranslationCache {
     static func key(_ texts: [String], config: PageTranslationConfig) -> String {
         var parts = ["v1", config.provider.rawValue, config.source, config.target]
         switch config.provider {
-            case .api: parts += [config.endpoint, config.model]
+            case .api, .gemini: parts += [config.remoteEndpoint, config.remoteModel]
             case .chatGPT: parts += [config.chatModel ?? "", config.effort ?? "default"]
             default: break
         }
