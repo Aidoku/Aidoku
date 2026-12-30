@@ -455,6 +455,17 @@ extension ReaderWebtoonViewController {
     }
 }
 
+extension ReaderWebtoonViewController {
+    var translationImageView: UIImageView? {
+        let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        let images = collectionNode.visibleNodes.compactMap { ($0 as? ReaderWebtoonPageNode)?.imageNode.imageView }
+        return images.filter { $0.image != nil }.min {
+            abs($0.convert($0.bounds, to: view).intersection(view.bounds).midY - center.y)
+                < abs($1.convert($1.bounds, to: view).intersection(view.bounds).midY - center.y)
+        }
+    }
+}
+
 // MARK: - Context Menu
 extension ReaderWebtoonViewController: UIContextMenuInteractionDelegate {
     func contextMenuInteraction(
@@ -510,7 +521,11 @@ extension ReaderWebtoonViewController: UIContextMenuInteractionDelegate {
                 }
             }
 
-            return UIMenu(title: "", children: [shareAction, saveToPhotosAction, reloadAction])
+            var actions = [shareAction, saveToPhotosAction, reloadAction]
+            if let owner = self.delegate as? ReaderViewController, let imageView = node.imageNode.imageView {
+                actions.insert(owner.translation.action(for: imageView), at: 0)
+            }
+            return UIMenu(title: "", children: actions)
         })
     }
 

@@ -1185,6 +1185,25 @@ extension ReaderPagedViewController: UIPageViewControllerDataSource {
     }
 }
 
+extension ReaderPagedViewController {
+    var translationImageView: UIImageView? {
+        visiblePageControllers().compactMap { $0.pageView?.imageView }.first { $0.image != nil }
+    }
+
+    private func visiblePageControllers() -> [ReaderPageViewController] {
+        guard let currentVCs = pageViewController.viewControllers else { return [] }
+        return currentVCs.flatMap { controller -> [ReaderPageViewController] in
+            if let pageVC = controller as? ReaderPageViewController {
+                return [pageVC]
+            }
+            if let doublePageVC = controller as? ReaderDoublePageViewController {
+                return [doublePageVC.firstPageController, doublePageVC.secondPageController]
+            }
+            return []
+        }
+    }
+}
+
 // MARK: - Dictionary Lookup
 @available(iOS 18.0, *)
 extension ReaderPagedViewController: @MainActor ReaderDictionaryReader {
@@ -1208,19 +1227,6 @@ extension ReaderPagedViewController: @MainActor ReaderDictionaryReader {
             }
         }
         return nil
-    }
-
-    private func visiblePageControllers() -> [ReaderPageViewController] {
-        guard let currentVCs = pageViewController.viewControllers else { return [] }
-        return currentVCs.flatMap { controller -> [ReaderPageViewController] in
-            if let pageVC = controller as? ReaderPageViewController {
-                return [pageVC]
-            }
-            if let doublePageVC = controller as? ReaderDoublePageViewController {
-                return [doublePageVC.firstPageController, doublePageVC.secondPageController]
-            }
-            return []
-        }
     }
 
     func setDictionaryOverlayTapHandler(_ handler: ((String, String, CGRect, [CGRect]) -> Void)?) {
@@ -1358,6 +1364,9 @@ extension ReaderPagedViewController: UIContextMenuInteractionDelegate {
                 }
             }
 
+            if let owner = self.delegate as? ReaderViewController {
+                actions.insert(owner.translation.action(for: pageView), at: 0)
+            }
             return UIMenu(title: "", children: actions)
         })
     }

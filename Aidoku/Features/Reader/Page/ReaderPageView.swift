@@ -434,6 +434,7 @@ extension ReaderPageView {
     func setPageText(text: String) {
         cancelDictionaryTextAnalysis()
         clearDictionaryOverlays()
+        imageView.translationOverlay?.removeFromSuperview()
         imageView.image = nil
         progressView.isHidden = true
 
@@ -470,6 +471,7 @@ extension ReaderPageView {
     }
 
     func setPageImage(_ image: UIImage?, gifData: Data? = nil) {
+        if imageView.image !== image { imageView.translationOverlay?.removeFromSuperview() }
         imageView.image = image
         if let gifData {
             imageView.animate(withGIFData: gifData)
@@ -612,6 +614,7 @@ extension ReaderPageView {
         clearCurrentImageCache()
 
         // Clear the current image to show loading state
+        imageView.translationOverlay?.removeFromSuperview()
         imageView.image = nil
 
         // Reload the image using the original page data

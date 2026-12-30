@@ -23,6 +23,7 @@ class GIFImageNode: ASControlNode {
     var image: UIImage? {
         didSet {
             Task { @MainActor in
+                if imageView?.image !== image { imageView?.translationOverlay?.removeFromSuperview() }
                 imageView?.image = image
             }
         }

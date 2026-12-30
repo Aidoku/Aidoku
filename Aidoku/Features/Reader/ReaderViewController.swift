@@ -50,6 +50,8 @@ class ReaderViewController: BaseObservingViewController {
 
     weak var reader: ReaderReaderDelegate?
 
+    lazy var translation = ReaderTranslationCoordinator(owner: self)
+
     // Dictionary popup state
     private lazy var dictionaryCoordinator = ReaderDictionaryCoordinator(owner: self)
     private var _dictionaryLongPressSelection: Any?
@@ -728,6 +730,13 @@ extension ReaderViewController {
     }
 
     func setReader(_ type: Reader) {
+        var items = navigationItem.rightBarButtonItems ?? []
+        if type == .text {
+            items.removeAll { $0 === translation.button }
+        } else if !items.contains(translation.button) {
+            items.append(translation.button)
+        }
+        navigationItem.rightBarButtonItems = items
         let pageController: ReaderReaderDelegate?
         switch type {
             case .paged:
@@ -774,6 +783,7 @@ extension ReaderViewController {
             if let webtoonReader = reader as? ReaderWebtoonViewController {
                 webtoonReader.stopAutoScroll()
             }
+            translation.cancel()
             reader?.remove()
             pageController.delegate = self
             reader = pageController

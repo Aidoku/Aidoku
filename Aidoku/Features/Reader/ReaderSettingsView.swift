@@ -63,6 +63,14 @@ struct ReaderSettingsView: View {
             List {
                 generalSection
 
+                if reader != .text {
+                    Section {
+                        NavigationLink(destination: PageTranslationSettings()) {
+                            Label(NSLocalizedString("PAGE_TRANSLATION"), systemImage: "character.bubble")
+                        }
+                    }
+                }
+
                 if #available(iOS 18.0, *), reader != .text {
                     dictionarySection
                 }

@@ -1,0 +1,131 @@
+@testable import Aidoku
+import Testing
+import UIKit
+
+struct PageTranslationTests {
+    @Test func separateBubblesAndOrderLines() {
+        let blocks = PageTextRecognition.group([
+            .init(text: "there", rect: CGRect(x: 14, y: 26, width: 50, height: 12)),
+            .init(text: "Hi", rect: CGRect(x: 90, y: 10, width: 20, height: 12)),
+            .init(text: "Hello", rect: CGRect(x: 10, y: 10, width: 60, height: 12)),
+            .init(text: "世界", rect: CGRect(x: 10, y: 100, width: 12, height: 44)),
+            .init(text: "你好", rect: CGRect(x: 26, y: 100, width: 12, height: 44))
+        ])
+        #expect(blocks.map(\.text) == ["Hello there", "Hi", "你好世界"])
+        #expect(blocks.first?.rect == CGRect(x: 10, y: 10, width: 60, height: 28))
+    }
+
+    @Test func reorderAndValidateResponse() throws {
+        let fence = String(repeating: "\u{60}", count: 3)
+        let reply = fence + "json\n" + #"{"1":" 世界 ", "0":"你好"}"# + "\n" + fence
+        #expect(try PageTranslationService.parse(reply, count: 2) == ["你好", "世界"])
+        for invalid in ["", "{}", #"{"0":"ok"}"#, #"{"0":"ok","1":" "}"#, #"{"0":"ok","2":"wrong"}"#] {
+            #expect(throws: PageTranslationError.response) {
+                try PageTranslationService.parse(invalid, count: 2)
+            }
+        }
+    }
+
+    @Test func textOnlyChatCompletion() throws {
+        var config = PageTranslationConfig(provider: .api, source: "ja", model: "example-model")
+        let lines = ["1 + 2 = ?", "雪\n\"山\""]
+        let prompt = try PageTranslationService.prompt(lines, config: config)
+        let request = try PageTranslationService.request(prompt: prompt, config: config, apiKey: "dummy")
+        #expect(request.httpMethod == "POST")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer dummy")
+        let body = try #require(request.httpBody)
+        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(Set(json.keys) == ["messages", "model"])
+        #expect(json["model"] as? String == config.model)
+        #expect(json["messages"] as? [[String: String]] == [["role": "user", "content": prompt]])
+        #expect(!prompt.contains("dummy"))
+        let reply = Data(#"{"choices":[{"message":{"content":"{\"0\":\"你好\",\"1\":\"世界\"}"}}]}"#.utf8)
+        let content = try PageTranslationService.content(reply, status: 200)
+        #expect(try PageTranslationService.parse(content, count: 2) == ["你好", "世界"])
+        #expect(throws: PageTranslationService.HTTPError.self) { try PageTranslationService.content(reply, status: 429) }
+        #expect(throws: PageTranslationError.response) { try PageTranslationService.content(Data(), status: 200) }
+        for endpoint in ["http://example.com", "https://user@example.com", "https://example.com/?key=value", ""] {
+            config.endpoint = endpoint
+            #expect(throws: PageTranslationError.configuration) { try config.validate() }
+        }
+    }
+
+    @Test func simulatedRemoteTranslation() async throws {
+        let config = PageTranslationConfig(provider: .api, endpoint: "https://example.invalid/v1/chat/completions", model: "test")
+        let options = URLSessionConfiguration.ephemeral
+        options.protocolClasses = [TranslationResponseStub.self]
+        let values = try await PageTranslationService.translate(["Hello", "World"], config: config, options: options)
+        #expect(values == ["你好", "世界"])
+    }
+
+    @MainActor
+    @Test func shortcutRoundTrip() async throws {
+        let bridge = TranslationShortcut(timeoutNanoseconds: 2_000_000_000)
+        let prompt = "A+B & \\ 你好？"
+        let reply = try await bridge.run(name: "模型 & AI", prompt: prompt) { url in
+            let items = url.queryParameters
+            #expect(items?["text"] == prompt)
+            #expect(items?["x-success"]?.hasPrefix("aidoku://translation/") == true)
+            guard let callback = items?["x-success"],
+                  let success = URL(string: callback + "?result=Hello%20world"), success.host == "translation" else { return false }
+            bridge.handle(URL(string: "aidoku://translation/\(UUID().uuidString)/success?result=ignored")!)
+            bridge.handle(success)
+            bridge.handle(success)
+            return true
+        }
+        #expect(reply == "Hello world")
+        await #expect(throws: PageTranslationError.shortcut) {
+            try await bridge.run(name: "missing", prompt: prompt) { _ in false }
+        }
+        await #expect(throws: CancellationError.self) {
+            try await bridge.run(name: "cancel", prompt: prompt) { url in
+                let items = url.queryParameters
+                guard let callback = items?["x-cancel"],
+                      let cancel = URL(string: callback) else { return false }
+                bridge.handle(cancel)
+                return true
+            }
+        }
+    }
+
+    @MainActor
+    @Test func overlayTracksLetterboxingAndReload() throws {
+        let page = ReaderPageView(temporaryPageStore: ReaderTemporaryPageStore())
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 100)).image { _ in }
+        page.setPageImage(image)
+        let view = page.imageView
+        view.frame = CGRect(x: 0, y: 0, width: 300, height: 300)
+        let block = PageTextBlock(text: "Hi", rect: CGRect(x: 0.2, y: 0.1, width: 0.4, height: 0.2))
+        let overlay = PageTranslationOverlay(imageView: view, blocks: [block], translations: ["你好"], config: .init())
+        overlay.layoutIfNeeded()
+        let label = try #require(overlay.subviews.first as? UILabel)
+        #expect(label.text == "你好")
+        #expect(abs(label.center.x - 120) < 0.01 && abs(label.center.y - 105) < 0.01)
+        #expect(!overlay.isUserInteractionEnabled)
+        view.bounds.size = CGSize(width: 200, height: 100)
+        overlay.layoutIfNeeded()
+        #expect(abs(label.center.x - 80) < 0.01 && abs(label.center.y - 20) < 0.01)
+        #expect(view.image === image)
+        page.setPageImage(nil)
+        #expect(view.translationOverlay == nil)
+    }
+}
+
+private final class TranslationResponseStub: URLProtocol {
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url, url.host == "example.invalid", request.httpMethod == "POST",
+              request.value(forHTTPHeaderField: "Authorization") == nil,
+              let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil) else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            return
+        }
+        let data = Data(#"{"choices":[{"message":{"content":"{\"1\":\"世界\",\"0\":\"你好\"}"}}]}"#.utf8)
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}

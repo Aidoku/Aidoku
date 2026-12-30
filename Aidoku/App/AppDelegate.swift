@@ -493,6 +493,10 @@ extension AppDelegate {
     }
 
     func handleUrl(url: URL) {
+        if url.scheme == "aidoku", url.host == "translation" {
+            TranslationShortcut.shared.handle(url)
+            return
+        }
         if url.scheme == "aidoku" { // aidoku://
             if url.host == "addSourceList" { // addSourceList?url=
                 let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
