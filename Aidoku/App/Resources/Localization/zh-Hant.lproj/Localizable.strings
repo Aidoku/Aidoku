@@ -41,6 +41,12 @@
 "CH_X" = "第%g章";
 "VOL_SPACE_X" = "第%g冊";
 "CH_SPACE_X" = "第%g章";
+"COMMENTS" = "評論";
+"NO_COMMENTS" = "暫無評論";
+"COMMENTS_LOAD_FAILED" = "無法載入評論";
+"SHOW_HIDDEN_COMMENT" = "展開隱藏的評論";
+"COMMENT_REPLIES" = "回覆";
+"DISCUSS_ON_WEBSITE" = "前往原站參與討論";
 "START_READING" = "開始閱讀";
 "CONTINUE_READING" = "繼續閱讀";
 "DEFAULT" = "預設";

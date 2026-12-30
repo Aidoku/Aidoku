@@ -371,6 +371,12 @@
 "CH_SPACE_X" = "Ch. %g";
 "NO_CHAPTERS" = "No Chapters";
 "NO_CHAPTERS_AVAILABLE" = "No Chapters Available";
+"COMMENTS" = "Comments";
+"NO_COMMENTS" = "No comments yet";
+"COMMENTS_LOAD_FAILED" = "Couldn’t load comments";
+"SHOW_HIDDEN_COMMENT" = "Show hidden comment";
+"COMMENT_REPLIES" = "Replies";
+"DISCUSS_ON_WEBSITE" = "Join the discussion on the website";
 "START_READING" = "Start Reading";
 "CONTINUE_READING" = "Continue Reading";
 "READ" = "Read";

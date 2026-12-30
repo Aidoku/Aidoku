@@ -99,6 +99,12 @@
 "CH_X" = "第 %g 章";
 "NO_CHAPTERS" = "没有章节";
 "NO_CHAPTERS_AVAILABLE" = "暂无章节";
+"COMMENTS" = "评论";
+"NO_COMMENTS" = "暂无评论";
+"COMMENTS_LOAD_FAILED" = "评论加载失败";
+"SHOW_HIDDEN_COMMENT" = "展开已隐藏的评论";
+"COMMENT_REPLIES" = "回复";
+"DISCUSS_ON_WEBSITE" = "前往原站参与讨论";
 "START_READING" = "开始阅读";
 "CONTINUE_READING" = "继续阅读";
 "READ" = "已读";

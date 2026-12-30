@@ -44,6 +44,7 @@ struct MangaDetailsHeaderView: View {
 
     @EnvironmentObject private var path: NavigationCoordinator
 
+    @State private var commentSource: AidokuRunner.Source?
     @State private var readButtonText = NSLocalizedString("LOADING_ELLIPSIS")
     @State private var readButtonDisabled = true
     @State private var animationTrigger = false
@@ -200,23 +201,37 @@ struct MangaDetailsHeaderView: View {
 
             tagsView
 
-            // read button
-            Button {
-                onReadButtonPressed?()
-            } label: {
-                Text(readButtonText)
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
+            HStack(spacing: 10) {
+                Button {
+                    onReadButtonPressed?()
+                } label: {
+                    Text(readButtonText)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
+                }
+                .padding(11)
+                .foregroundStyle(.white)
+                .background(Color.accentColor)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .allowsHitTesting(!readButtonDisabled)
+
+                if let source, source === commentSource, source.key == manga.sourceKey, !manga.key.isEmpty {
+                    Button {
+                        let view = MangaCommentsView(source: source, mangaKey: manga.key)
+                        path.push(view, title: NSLocalizedString("COMMENTS"))
+                    } label: {
+                        Label(NSLocalizedString("COMMENTS"), systemImage: "bubble.left.and.bubble.right")
+                            .padding(11)
+                            .background(Color.accentColor.opacity(0.12))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .foregroundStyle(Color.accentColor)
+                }
             }
             .buttonStyle(.plain)
             .font(.system(size: 14, weight: .medium))
-            .padding(11)
-            .foregroundStyle(.white)
-            .background(Color.accentColor)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             .padding(.bottom, 20)
             .padding(.horizontal, 20)
-            .allowsHitTesting(!readButtonDisabled)
 
             // hide the chapter list header if there are no chapters and the other downloads header is shown
             if !(manga.chapters ?? chapters).isEmpty || !hasOtherDownloads {
@@ -239,6 +254,11 @@ struct MangaDetailsHeaderView: View {
             if !chapters.isEmpty {
                 ListDivider()
             }
+        }
+        .task(id: source.map(ObjectIdentifier.init)) { [source] in
+            let supported = await source?.supportsMangaComments() == true
+            guard !Task.isCancelled else { return }
+            commentSource = supported ? source : nil
         }
         .animation(.default, value: animationTrigger)
         .animation(.default, value: descriptionExpanded)
