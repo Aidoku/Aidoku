@@ -1192,6 +1192,13 @@ extension ReaderPagedViewController {
 
     var translationImageView: UIImageView? { translationImageViews.first }
 
+    var nextTranslationImage: UIImage? {
+        let displayed = visiblePageControllers().compactMap { pageViewControllers.firstIndex(of: $0) }
+        guard let last = displayed.max(), let next = pageViewControllers[safe: last + 1],
+              case .page = next.type, pageIndex(from: last + 1) <= displayPageCount else { return nil }
+        return next.pageView?.imageView.image
+    }
+
     private func visiblePageControllers() -> [ReaderPageViewController] {
         guard let currentVCs = pageViewController.viewControllers else { return [] }
         return currentVCs.flatMap { controller -> [ReaderPageViewController] in

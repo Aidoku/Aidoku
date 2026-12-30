@@ -5,6 +5,9 @@ struct PageTranslationProgress: View {
     let image: UIImage
     let config: PageTranslationConfig
     let options: URLSessionConfiguration
+    let timing: PageTranslationTiming
+    let prepared: PagePreparation.Work?
+    let preview: @MainActor @Sendable ([PageTextBlock], Int, String) -> Void
     let canSend: @MainActor () -> Bool
     let finish: @MainActor (Result<([PageTextBlock], [String]), Error>) -> Void
     @State private var blocks: [PageTextBlock] = []
@@ -29,15 +32,34 @@ struct PageTranslationProgress: View {
         .task {
             do {
                 try config.validate()
-                let recognized = try await PageTextRecognition.recognize(image, source: config.source)
+                let recognized: [PageTextBlock]
+                if let prepared {
+                    recognized = try await prepared.value
+                } else {
+                    try Task.checkCancellation()
+                    recognized = try await PageTextRecognition.recognize(image, source: config.source)
+                }
+                try Task.checkCancellation()
+                timing.recognized()
+                let texts = recognized.map(\.text)
+                let cached = await TranslationCache.shared.lookup(texts, config: config)
                 try Task.checkCancellation()
                 guard canSend() else { throw CancellationError() }
+                if let cached {
+                    finish(.success((recognized, cached)))
+                    return
+                }
+                timing.translating()
                 blocks = recognized
                 if config.provider != .device {
                     let translations = try await PageTranslationService.translate(
-                        recognized.map(\.text), config: config, options: options
-                    )
+                        texts, config: config, options: options
+                    ) { index, text in
+                        preview(recognized, index, text)
+                    }
                     try Task.checkCancellation()
+                    timing.translated()
+                    await TranslationCache.shared.store(translations, texts: texts, config: config)
                     finish(.success((recognized, translations)))
                 }
             } catch {
@@ -67,6 +89,8 @@ struct PageTranslationProgress: View {
                           !result.targetText.isEmpty else { throw PageTranslationError.response }
                     return result.targetText
                 }
+                timing.translated()
+                await TranslationCache.shared.store(translations, texts: blocks.map(\.text), config: config)
                 finish(.success((blocks, translations)))
             } catch {
                 finish(.failure(error is CancellationError ? error : PageTranslationError.local))

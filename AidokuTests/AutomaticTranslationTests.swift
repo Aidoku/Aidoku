@@ -64,6 +64,35 @@ struct AutomaticTranslationTests {
     }
 
     @MainActor
+    @Test func readerTogglePreservesSavedService() throws {
+        let key = "PageTranslation.configuration"
+        let defaults = UserDefaults.standard
+        let previous = defaults.data(forKey: key)
+        defer { defaults.set(previous, forKey: key) }
+        for provider in [PageTranslationConfig.Provider.api, .chatGPT, .device] {
+            var config = PageTranslationConfig(
+                provider: provider, source: "ja", endpoint: "https://example.invalid/v1/chat/completions",
+                hasAPIKey: true, model: "example", automatic: true, chatModel: "gpt-5.6-luna",
+                reasoning: "low", preview: true, warmup: false, cache: false, prefetch: true
+            )
+            defaults.set(try JSONEncoder().encode(config), forKey: key)
+            try PageTranslationConfig.setAutomatic(false)
+            config.automatic = false
+            config.prefetch = false
+            #expect(PageTranslationConfig.current == config)
+            try PageTranslationConfig.setAutomatic(true)
+            config.automatic = true
+            #expect(PageTranslationConfig.current == config)
+        }
+        for provider in [PageTranslationConfig.Provider.api, .chatGPT, .shortcut] {
+            let config = PageTranslationConfig(provider: provider)
+            defaults.set(try JSONEncoder().encode(config), forKey: key)
+            #expect(throws: PageTranslationError.self) { try PageTranslationConfig.setAutomatic(true) }
+            #expect(PageTranslationConfig.current == config)
+        }
+    }
+
+    @MainActor
     @Test func settingsEntry() {
         let entries = Settings.settings.flatMap { setting -> [Setting] in
             if case .group(let group) = setting.value { return group.items }

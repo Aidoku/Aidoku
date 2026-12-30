@@ -317,6 +317,9 @@ class ReaderViewController: BaseObservingViewController {
         addObserver(forName: PageTranslationConfig.changed) { [weak self] _ in
             self?.translation.settingsChanged()
         }
+        addObserver(forName: UIApplication.didEnterBackgroundNotification) { [weak self] _ in
+            self?.translation.background()
+        }
         addObserver(forName: UIApplication.didBecomeActiveNotification) { [weak self] _ in
             self?.translation.schedule()
         }
@@ -446,7 +449,7 @@ class ReaderViewController: BaseObservingViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        translation.cancel(retryOnReturn: true)
+        translation.stop()
 
         (reader as? ReaderWebtoonViewController)?.stopAutoScroll()
 
@@ -641,12 +644,13 @@ extension ReaderViewController {
             default:
                 currentReader = .paged
         }
-        var settings = ReaderSettingsView(
+        let settings = ReaderSettingsView(
             mangaId: manga.identifier,
             reader: currentReader,
             chapterLanguage: chapter.language ?? source?.languages.first
-        )
-        settings.onClose = { [weak self] in self?.translation.schedule() }
+        ) { [weak self] in
+            self?.presentedViewController?.dismiss(animated: true) { [weak self] in self?.translation.schedule() }
+        }
         let vc = UIHostingController(rootView: settings)
         if currentReader == .text {
             vc.overrideUserInterfaceStyle = ReaderTextTheme.getInterfaceStyleOverride()
@@ -792,7 +796,7 @@ extension ReaderViewController {
             if let webtoonReader = reader as? ReaderWebtoonViewController {
                 webtoonReader.stopAutoScroll()
             }
-            translation.cancel()
+            translation.stop()
             reader?.remove()
             pageController.delegate = self
             reader = pageController

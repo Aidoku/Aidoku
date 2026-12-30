@@ -22,6 +22,7 @@ final class PageTranslationOverlay: UIView {
             label.numberOfLines = 0
             label.textAlignment = .center
             label.text = text
+            label.isHidden = text.isEmpty
             label.textColor = .black
             label.backgroundColor = .white
             label.layer.cornerRadius = 4
@@ -37,6 +38,16 @@ final class PageTranslationOverlay: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    func reveal(_ text: String, at index: Int) {
+        guard labels.indices.contains(index) else { return }
+        let label = labels[index]
+        guard label.isHidden || label.text != text else { return }
+        label.text = text
+        label.isHidden = false
+        label.frame = .zero
+        setNeedsLayout()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         guard let imageView = superview as? UIImageView, let original, original === imageView.image else {
@@ -46,10 +57,12 @@ final class PageTranslationOverlay: UIView {
         guard !bounds.isEmpty else { return }
         let area = imageView.contentMode == .scaleAspectFit
             ? AVMakeRect(aspectRatio: original.size, insideRect: bounds) : bounds
-        for (block, label) in zip(blocks, labels) {
+        for (block, label) in zip(blocks, labels) where !label.isHidden {
             let box = block.rect.applying(.init(scaleX: area.width, y: area.height))
                 .offsetBy(dx: area.minX, dy: area.minY)
-            label.frame = box.insetBy(dx: -2, dy: -2).intersection(area)
+            let frame = box.insetBy(dx: -2, dy: -2).intersection(area)
+            guard frame != label.frame else { continue }
+            label.frame = frame
             var low: CGFloat = 1
             var high = min(28, label.bounds.height)
             while high - low > 0.25 {

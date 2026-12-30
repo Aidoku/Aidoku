@@ -236,43 +236,33 @@ final class ChatGPTPlan: ObservableObject {
         guard !models.isEmpty else { throw PageTranslationError.models }
     }
 
-    func translate(_ prompt: String, model: String) async throws -> String {
+    func translate(_ prompt: String, model: String, effort: String?, update: TranslationUpdate?) async throws -> String {
         let token = try await accessToken()
         try Task.checkCancellation()
-        let request = try Self.request(prompt: prompt, model: model, token: token)
-        return try Self.content(try await data(request))
+        let request = try Self.request(prompt: prompt, model: model, token: token, effort: effort)
+        return try await TranslationStream.read(session: session, request: request, chatCompletions: false, update: update)
     }
 
-    static func request(prompt: String, model: String, token: String) throws -> URLRequest {
+    static func request(prompt: String, model: String, token: String, effort: String? = nil) throws -> URLRequest {
         var request = URLRequest(url: URL(string: Auth.resource + "/responses")!)
         request.httpMethod = "POST"
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
+        var fields: [String: Any] = [
             "model": model, "input": [["role": "user", "content": prompt]], "store": false, "stream": true
-        ])
+        ]
+        if let effort { fields["reasoning"] = ["effort": effort] }
+        request.httpBody = try JSONSerialization.data(withJSONObject: fields)
         return request
     }
 
     // A transport success can still end with an incomplete or failed Responses event.
     static func content(_ data: Data) throws -> String {
-        struct Event: Decodable {
-            let type: String
-            let delta: String?
-        }
-        guard let stream = String(data: data, encoding: .utf8) else { throw PageTranslationError.response }
-        var output = ""
-        for line in stream.split(whereSeparator: \.isNewline) where line.hasPrefix("data:") {
-            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            guard let event = try? JSONDecoder().decode(Event.self, from: Data(payload.utf8)) else {
-                throw PageTranslationError.response
-            }
-            switch event.type {
-                case "response.output_text.delta": output += event.delta ?? ""
-                case "response.completed": return output
-                case "error", "response.failed", "response.incomplete": throw PageTranslationError.response
-                default: break
-            }
+        guard let text = String(data: data, encoding: .utf8) else { throw PageTranslationError.response }
+        var stream = TranslationStream()
+        for line in text.split(whereSeparator: \.isNewline) {
+            _ = try stream.consume(String(line))
+            if stream.complete { return stream.output }
         }
         throw PageTranslationError.response
     }

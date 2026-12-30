@@ -466,6 +466,14 @@ extension ReaderWebtoonViewController {
     }
 
     var translationImageView: UIImageView? { translationImageViews.first }
+
+    var nextTranslationImage: UIImage? {
+        guard let last = collectionNode.indexPathsForVisibleItems.max(),
+              let chapter, chapters[safe: last.section] == chapter,
+              pages[safe: last.section]?[safe: last.item + 1]?.type == .imagePage else { return nil }
+        let path = IndexPath(item: last.item + 1, section: last.section)
+        return (collectionNode.nodeForItem(at: path) as? ReaderWebtoonPageNode)?.image
+    }
 }
 
 // MARK: - Context Menu

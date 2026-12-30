@@ -42,6 +42,32 @@ struct PageTranslationConfig: Codable, Equatable {
     // Optional for compatibility with saved settings from before automatic translation.
     var automatic: Bool?
     var chatModel: String?
+    var reasoning: String?
+    var preview: Bool?
+    var warmup: Bool?
+    var cache: Bool?
+    var prefetch: Bool?
+
+    var isLuna: Bool {
+        let slug = chatModel?.lowercased() ?? ""
+        return slug == "gpt-5.6-luna" || slug.hasPrefix("gpt-5.6-luna-")
+    }
+
+    var effort: String? {
+        guard provider == .chatGPT else { return nil }
+        switch reasoning {
+            case "low", "medium": return reasoning
+            case "default": return nil
+            default: return isLuna ? "none" : nil
+        }
+    }
+
+    var previews: Bool { provider == .chatGPT ? preview != false : provider == .api && preview == true }
+    var warmsUp: Bool { provider != .shortcut && warmup != false }
+    var caches: Bool { provider != .shortcut && cache != false }
+    var translatesNext: Bool { automaticallyTranslates && prefetch == true }
+    static var configured: Bool { UserDefaults.standard.data(forKey: settingsKey) != nil }
+
     var automaticallyTranslates: Bool {
         automatic == true && provider != .shortcut && (provider != .chatGPT || chatModel?.isEmpty == false)
     }
@@ -81,6 +107,7 @@ struct PageTranslationConfig: Codable, Equatable {
         }
         try saved.validate(requireModel: planReady)
         saved.automatic = saved.automaticallyTranslates
+        if !saved.automaticallyTranslates { saved.prefetch = false }
         return saved
     }
 
@@ -92,7 +119,25 @@ struct PageTranslationConfig: Codable, Equatable {
             }
             saved.hasAPIKey = !apiKey.isEmpty
         }
-        UserDefaults.standard.set(try JSONEncoder().encode(saved), forKey: Self.settingsKey)
+        try saved.persist()
+    }
+
+    // A reader toggle has neither a new API key nor a freshly loaded model catalog.
+    // Keep the saved provider and credentials intact, even after an app restart.
+    static func setAutomatic(_ enabled: Bool) throws {
+        var saved = current
+        if enabled {
+            guard saved.provider != .shortcut else { throw PageTranslationError.configuration }
+            try saved.validate()
+        } else {
+            saved.prefetch = false
+        }
+        saved.automatic = enabled
+        try saved.persist()
+    }
+
+    private func persist() throws {
+        UserDefaults.standard.set(try JSONEncoder().encode(self), forKey: Self.settingsKey)
         NotificationCenter.default.post(name: Self.changed, object: nil)
     }
 }
