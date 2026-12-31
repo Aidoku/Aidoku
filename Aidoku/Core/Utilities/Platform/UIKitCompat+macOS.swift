@@ -175,6 +175,21 @@ final class UIDevice {
     var model: String { "Mac" }
 }
 
+// MARK: - UIScreen
+
+@MainActor
+final class UIScreen {
+    static let main = UIScreen()
+
+    nonisolated var scale: CGFloat {
+        MainActor.assumeIsolated { NSScreen.main?.backingScaleFactor } ?? 2
+    }
+
+    var bounds: CGRect {
+        NSScreen.main?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+    }
+}
+
 // MARK: - Text input traits
 
 // Raw values match UIKit so settings serialized on iOS decode identically.
@@ -208,6 +223,90 @@ final class UIAlertAction {
         self.title = title
         self.style = style
         self.handler = handler
+    }
+}
+
+// MARK: - UIAlertController
+
+/// Minimal stand-in for `UIAlertController`. Presenting it (via `present(_:animated:)`)
+/// shows an `NSAlert`; text fields become an accessory stack of `NSTextField`s.
+final class UIAlertController: NSViewController {
+    enum Style: Int, Sendable {
+        case actionSheet, alert
+    }
+
+    var message: String?
+    let preferredStyle: Style
+    private(set) var actions: [UIAlertAction] = []
+    private(set) var textFields: [NSTextField]?
+    var preferredAction: UIAlertAction?
+
+    init(title: String?, message: String?, preferredStyle: Style) {
+        self.message = message
+        self.preferredStyle = preferredStyle
+        super.init(nibName: nil, bundle: nil)
+        self.title = title
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func loadView() {
+        view = NSView()
+    }
+
+    func addAction(_ action: UIAlertAction) {
+        actions.append(action)
+    }
+
+    func addTextField(configurationHandler: ((NSTextField) -> Void)? = nil) {
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        configurationHandler?(field)
+        textFields = (textFields ?? []) + [field]
+    }
+
+    /// Runs the alert as a sheet on the key window (or app-modal if there is none).
+    func show(completion: (() -> Void)? = nil) {
+        let alert = NSAlert()
+        alert.messageText = title ?? ""
+        alert.informativeText = message ?? ""
+
+        let actions = actions.isEmpty
+            ? [UIAlertAction(title: NSLocalizedString("OK"), style: .cancel)]
+            : actions
+        let ordered = actions.filter { $0.style != .cancel } + actions.filter { $0.style == .cancel }
+        for action in ordered {
+            let button = alert.addButton(withTitle: action.title ?? "")
+            button.isEnabled = action.isEnabled
+            button.hasDestructiveAction = action.style == .destructive
+            if action.style == .cancel {
+                button.keyEquivalent = "\u{1b}"
+            }
+        }
+
+        if let textFields, !textFields.isEmpty {
+            let stack = NSStackView(views: textFields)
+            stack.orientation = .vertical
+            stack.frame = NSRect(x: 0, y: 0, width: 260, height: CGFloat(textFields.count) * 30)
+            alert.accessoryView = stack
+            alert.window.initialFirstResponder = textFields.first
+        }
+
+        let handle: (NSApplication.ModalResponse) -> Void = { response in
+            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            if ordered.indices.contains(index) {
+                let action = ordered[index]
+                action.handler?(action)
+            }
+            completion?()
+        }
+        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
+            alert.beginSheetModal(for: window, completionHandler: handle)
+        } else {
+            handle(alert.runModal())
+        }
     }
 }
 
@@ -266,11 +365,77 @@ final class UIApplication {
     }
 }
 
+// MARK: - UIPasteboard
+
+@MainActor
+final class UIPasteboard {
+    static let general = UIPasteboard()
+
+    var string: String? {
+        get { NSPasteboard.general.string(forType: .string) }
+        set {
+            NSPasteboard.general.clearContents()
+            if let newValue {
+                NSPasteboard.general.setString(newValue, forType: .string)
+            }
+        }
+    }
+
+    var image: NSImage? {
+        get { NSImage(pasteboard: NSPasteboard.general) }
+        set {
+            NSPasteboard.general.clearContents()
+            if let newValue {
+                NSPasteboard.general.writeObjects([newValue])
+            }
+        }
+    }
+
+    var url: URL? {
+        get { NSURL(from: NSPasteboard.general) as URL? }
+        set {
+            NSPasteboard.general.clearContents()
+            if let newValue {
+                NSPasteboard.general.writeObjects([newValue as NSURL])
+            }
+        }
+    }
+}
+
+// MARK: - SFSafariViewController
+
+/// On macOS web links open in the user's default browser instead of an in-app Safari sheet.
+/// Presenting this controller (via `present(_:animated:)`) just opens `url`.
+final class SFSafariViewController: NSViewController {
+    let url: URL
+
+    init(url: URL) {
+        self.url = url
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func loadView() {
+        view = NSView()
+    }
+}
+
 // MARK: - NSViewController presentation compat
 
 extension NSViewController {
     func present(_ viewController: NSViewController, animated: Bool, completion: (() -> Void)? = nil) {
-        presentAsSheet(viewController)
+        if let safari = viewController as? SFSafariViewController {
+            NSWorkspace.shared.open(safari.url)
+        } else if let alert = viewController as? UIAlertController {
+            alert.show(completion: completion)
+            return
+        } else {
+            presentAsSheet(viewController)
+        }
         completion?()
     }
 

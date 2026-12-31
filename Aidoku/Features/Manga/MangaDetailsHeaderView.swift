@@ -164,6 +164,13 @@ struct MangaDetailsHeaderView: View {
                                 // we'll need a better ui in the future for different author selection
                                 guard let author = authors.first else { return }
 
+#if os(macOS)
+                                path.push(MacMangaListView(source: source, title: author) { page in
+                                    try await source.getSearchMangaList(query: nil, page: page, filters: [
+                                        .text(id: "author", value: author)
+                                    ])
+                                })
+#else
                                 let viewController = MangaListViewController(source: source, title: author)
                                 viewController.getEntries = { page in
                                     try await source.getSearchMangaList(query: nil, page: page, filters: [
@@ -171,6 +178,7 @@ struct MangaDetailsHeaderView: View {
                                     ])
                                 }
                                 path.push(viewController)
+#endif
                             } label: {
                                 label
                             }
@@ -326,6 +334,9 @@ struct MangaDetailsHeaderView: View {
                     .onEnded { _ in
                         if bookmarked && hasCategories {
                             longHeldBookmark = true
+#if os(macOS)
+                            path.present(MacCategorySelectView(manga: manga))
+#else
                             path.present(
                                 UINavigationController(
                                     rootViewController: CategorySelectViewController(
@@ -333,6 +344,7 @@ struct MangaDetailsHeaderView: View {
                                     )
                                 )
                             )
+#endif
                         }
                     }
             )
@@ -396,6 +408,13 @@ struct MangaDetailsHeaderView: View {
                         let label = TagView(text: tag)
                         if let source, let filter = source.matchingGenreFilter(for: tag) {
                             Button {
+#if os(macOS)
+                                path.push(MacMangaListView(source: source, title: tag) { page in
+                                    try await source.getSearchMangaList(query: nil, page: page, filters: [
+                                        filter
+                                    ])
+                                })
+#else
                                 let viewController = MangaListViewController(source: source, title: tag)
                                 viewController.getEntries = { page in
                                     try await source.getSearchMangaList(query: nil, page: page, filters: [
@@ -403,6 +422,7 @@ struct MangaDetailsHeaderView: View {
                                     ])
                                 }
                                 path.push(viewController)
+#endif
                             } label: {
                                 label
                             }
@@ -431,8 +451,12 @@ struct MangaDetailsHeaderView: View {
             bookmarked = false
         } else {
             if await MangaManager.shouldAskForCategories() { // open category select view
+#if os(macOS)
+                path.present(MacCategorySelectView(manga: manga))
+#else
                 let viewController = UINavigationController(rootViewController: CategorySelectViewController(manga: manga))
                 path.present(viewController)
+#endif
             } else { // add to library
                 bookmarked = true
                 await MangaManager.shared.addToLibrary(

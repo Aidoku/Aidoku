@@ -91,6 +91,22 @@ struct ChapterTableCell: View {
     }
 }
 
+#if os(macOS)
+private struct DownloadProgressView: View {
+    var progress: Float
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .stroke(Color(nsColor: .quaternaryLabelColor), lineWidth: 2)
+            Circle()
+                .trim(from: 0, to: CGFloat(progress))
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+}
+#else
 private struct DownloadProgressView: UIViewRepresentable {
     var progress: Float
 
@@ -106,3 +122,4 @@ private struct DownloadProgressView: UIViewRepresentable {
         uiView.setProgress(value: progress, withAnimation: false)
     }
 }
+#endif

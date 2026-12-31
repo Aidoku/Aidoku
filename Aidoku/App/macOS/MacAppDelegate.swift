@@ -56,15 +56,60 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     override init() {
         super.init()
         Self.shared = self
+        // Eagerly create the Core Data stack on the main thread before any SwiftUI
+        // view task (e.g. the library's source loading) touches it from a background
+        // thread. SwiftUI builds the window before applicationDidFinishLaunching, and
+        // a background first-init deadlocks the main thread (same race the iOS
+        // AppDelegate guards against for PlayCover).
+        _ = CoreDataManager.shared
     }
 
     // MARK: Lifecycle
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // TODO(macOS-port): share the full UserDefaults.register(defaults:) table with the iOS AppDelegate.
-        AppSettings.registerDefaults()
+        // keep in sync with the iOS AppDelegate (App/AppDelegate.swift)
+        UserDefaults.standard.register(
+            defaults: [
+                "History.lockHistoryTab": false,
 
-        _ = CoreDataManager.shared
+                "Reader.readingMode": "auto",
+                "Reader.skipDuplicateChapters": true,
+                "Reader.markDuplicateChapters": true,
+                "Reader.downsampleImages": false,
+                "Reader.upscaleImages": false,
+                "Reader.upscaleMaxHeight": 2000,
+                "Reader.cropBorders": false,
+                "Reader.disableQuickActions": false,
+                "Reader.disableDoubleTap": false,
+                "Reader.liveText": false,
+                "Reader.hideBarsOnSwipe": false,
+                "Reader.tapZones": "disabled",
+                "Reader.invertTapZones": false,
+                "Reader.animatePageTransitions": true,
+                "Reader.backgroundColor": "black",
+                "Reader.pagesToPreload": 2,
+                "Reader.pagedPageLayout": "auto",
+                "Reader.pagedPageOffset": false,
+                "Reader.splitWideImages": false,
+                "Reader.reverseSplitOrder": false,
+                "Reader.verticalInfiniteScroll": true,
+                "Reader.pillarbox": false,
+                "Reader.pillarboxAmount": 15,
+                "Reader.pillarboxOrientation": "both",
+                "Reader.autoScroll": false,
+                "Reader.autoScrollSpeed": 5,
+                "Reader.orientation": "device",
+
+                "Reader.textReaderStyle": "scroll",
+                "Reader.textFontFamily": "System",
+                "Reader.textFontSize": 18,
+                "Reader.textLineSpacing": 8,
+                "Reader.textHorizontalPadding": 24,
+                "Reader.textTheme": "default",
+                "Reader.textAppearance": "system"
+            ]
+        )
+        AppSettings.registerDefaults()
 
         Task.detached {
             let isiCloudAvailable = FileManager.default.url(forUbiquityContainerIdentifier: nil) != nil
@@ -92,8 +137,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             $0.isStoringPreviewsInMemoryCache = false
         }
 
+        handleChaptersToBeDeleted()
+
+#if DEBUG
+        MacSnapshotHarness.runIfRequested(appDelegate: self)
+#endif
+        ReaderTemporaryPageStore.removeAllSessions()
+
         Task {
             await SourceManager.shared.start()
+            if AppSettings.flags.libraryRefreshInProgress.get() {
+                AppSettings.flags.libraryRefreshInProgress.reset()
+            }
+            // TODO(macOS-port): background scheduling (NSBackgroundActivityScheduler); refresh-on-launch for now
+            await MangaManager.shared.scheduleLibraryRefresh()
+        }
+    }
+
+    /// Deletes chapters queued for deletion in the last launch (same as iOS).
+    private func handleChaptersToBeDeleted() {
+        guard
+            let data = UserDefaults.standard.data(forKey: "Data.chaptersToBeDeleted"),
+            let chapterKeys = try? JSONDecoder().decode([ChapterIdentifier].self, from: data)
+        else {
+            return
+        }
+        Task {
+            await DownloadManager.shared.delete(chapters: chapterKeys.map {
+                .init(sourceKey: $0.sourceKey, mangaKey: $0.mangaKey, chapterKey: $0.chapterKey)
+            })
+            UserDefaults.standard.removeObject(forKey: "Data.chaptersToBeDeleted")
         }
     }
 
@@ -120,6 +193,95 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             controller = presented
         }
         return controller
+    }
+
+    // MARK: Reader
+
+    struct ReaderSession: Identifiable {
+        let id = UUID()
+        let source: AidokuRunner.Source?
+        let manga: AidokuRunner.Manga
+        let chapter: AidokuRunner.Chapter
+        var startPage: Int?
+    }
+
+    /// The reader currently covering the main window (rendered by MacRootView).
+    @Published var readerSession: ReaderSession?
+
+    func openReader(
+        source: AidokuRunner.Source?,
+        manga: AidokuRunner.Manga,
+        chapter: AidokuRunner.Chapter,
+        startPage: Int? = nil
+    ) {
+        readerSession = ReaderSession(source: source, manga: manga, chapter: chapter, startPage: startPage)
+    }
+
+    func closeReader() {
+        readerSession = nil
+    }
+
+    // MARK: Navigation routing (set by MacRootView)
+
+    /// Coordinator of the sidebar section currently shown.
+    weak var activeCoordinator: NavigationCoordinator?
+
+    /// A sidebar section requested by shared code (e.g. "search for this title").
+    @Published var requestedSection: String?
+    @Published var pendingSearchQuery: String?
+
+    func search(for query: String?) {
+        pendingSearchQuery = query
+        requestedSection = "search"
+    }
+
+    /// Opens source deep links (manga / listing) in the active navigation stack.
+    func handleDeepLink(url: URL) async -> Bool {
+        guard
+            let coordinator = activeCoordinator,
+            let targetUrl = (url as NSURL).resourceSpecifier
+        else { return false }
+
+        let allSources = await SourceManager.shared.getLoadedSources()
+
+        var targetSource: AidokuRunner.Source?
+        var finalUrl: String?
+        for source in allSources {
+            for sourceUrl in source.urls {
+                if let url = (sourceUrl as NSURL).resourceSpecifier, targetUrl.hasPrefix(url) {
+                    targetSource = source
+                    finalUrl = "\(URL(string: url)?.scheme ?? "https"):\(targetUrl)"
+                    break
+                }
+            }
+            if targetSource != nil { break }
+        }
+        guard let targetSource, let finalUrl else { return false }
+
+        do {
+            let link = try await targetSource.handleDeepLink(url: finalUrl)
+            if let mangaId = link?.mangaKey {
+                guard let manga = try? await targetSource.getMangaUpdate(
+                    manga: AidokuRunner.Manga(sourceKey: targetSource.id, key: mangaId, title: ""),
+                    needsDetails: true,
+                    needsChapters: false
+                ) else {
+                    return false
+                }
+                coordinator.push(MangaView(
+                    source: targetSource,
+                    manga: manga,
+                    path: coordinator,
+                    chapterKey: link?.chapterKey,
+                    openAction: .read
+                ))
+                return true
+            }
+            // TODO(macOS-port): open source listings once Browse is ported.
+        } catch {
+            LogManager.logger.error("Failed to handle source deep link: \(error.localizedDescription)")
+        }
+        return false
     }
 
     // MARK: Migration

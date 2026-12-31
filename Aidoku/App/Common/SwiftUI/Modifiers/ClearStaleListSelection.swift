@@ -17,6 +17,9 @@ private struct ClearStaleListSelectionModifier<Value: Hashable>: ViewModifier {
     @Environment(\.listSelectionRestoreState) private var restoreState
 
     func body(content: Content) -> some View {
+#if os(macOS)
+        content // AppKit lists don't keep stale off-screen selection state
+#else
         content
             .introspect(.list, on: .iOS(.v16, .v17, .v18, .v26, .v27)) { collectionView in
                 box.collectionView = collectionView
@@ -29,11 +32,14 @@ private struct ClearStaleListSelectionModifier<Value: Hashable>: ViewModifier {
                     collectionView.deselectItem(at: indexPath, animated: false)
                 }
             }
+#endif
     }
 }
 
 private class CollectionViewBox {
+#if !os(macOS)
     weak var collectionView: UICollectionView?
+#endif
 }
 
 extension View {

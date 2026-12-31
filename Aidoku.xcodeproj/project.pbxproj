@@ -76,14 +76,6 @@
 					ios,
 					maccatalyst,
 				);
-				"App/Common/Manga/SwiftUI/MangaCoverView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/Manga/SwiftUI/MangaGridItem.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"App/Common/Manga/UIKit/DoubleBadgeView.swift" = (
 					ios,
 					maccatalyst,
@@ -120,18 +112,6 @@
 					ios,
 					maccatalyst,
 				);
-				"App/Common/SwiftUI/Images/SourceIconView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/SwiftUI/Images/SourceImageView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/SwiftUI/Modifiers/ClearStaleListSelection.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"App/Common/SwiftUI/Modifiers/CustomSearchable.swift" = (
 					ios,
 					maccatalyst,
@@ -145,10 +125,6 @@
 					maccatalyst,
 				);
 				"App/Common/SwiftUI/Wrappers/DocumentPickerView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/SwiftUI/Wrappers/GIFImage.swift" = (
 					ios,
 					maccatalyst,
 				);
@@ -185,10 +161,6 @@
 					maccatalyst,
 				);
 				"App/Navigation/NavigationController.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Navigation/NavigationCoordinator.swift" = (
 					ios,
 					maccatalyst,
 				);
@@ -364,30 +336,6 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/Manga/ChapterTableCell.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/ExpandableTextView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/MangaCoverPageView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/MangaDetailsHeaderView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/MangaView+ViewModel.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/MangaView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Manga/MangaViewController.swift" = (
 					ios,
 					maccatalyst,
@@ -461,18 +409,6 @@
 					maccatalyst,
 				);
 				"Features/Reader/Page/ReaderTransitionNode.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Reader/Processing/CropBordersProcessor.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Reader/Processing/DownsampleProcessor.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Reader/Processing/UpscaleProcessor.swift" = (
 					ios,
 					maccatalyst,
 				);

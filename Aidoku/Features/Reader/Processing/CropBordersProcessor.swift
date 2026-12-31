@@ -7,7 +7,11 @@
 
 import Foundation
 import Nuke
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 struct CropBordersProcessor: ImageProcessing {
 

@@ -9,6 +9,7 @@ import AidokuRunner
 import Nuke
 import NukeUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MangaCoverPageView: View {
     let source: AidokuRunner.Source?
@@ -29,30 +30,31 @@ struct MangaCoverPageView: View {
         self._manga = State(initialValue: manga)
         self._inLibrary = State(initialValue: inLibrary)
 
+#if !os(macOS)
         UIPageControl.appearance().currentPageIndicatorTintColor = UIColor(.primary)
         UIPageControl.appearance().pageIndicatorTintColor = UIColor(.secondary)
+#endif
     }
 
     var body: some View {
         PlatformNavigationStack {
             VStack {
-                TabView {
-                    view(coverImage: manga.cover ?? "")
-                    if let error {
-                        ErrorView(
-                            error: error,
-                            restart: { try await source?.restart() },
-                            retry: loadCovers
-                        )
-                    } else {
-                        ForEach(alternateCovers, id: \.self) { cover in
-                            if cover != manga.cover {
-                                view(coverImage: cover)
-                            }
-                        }
+#if os(macOS)
+                // macOS: horizontally paged scroll view (page-style TabView is iOS-only)
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 0) {
+                        coverPages
+                            .containerRelativeFrame(.horizontal)
                     }
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.paging)
+#else
+                TabView {
+                    coverPages
                 }
                 .tabViewStyle(.page)
+#endif
 
                 if inLibrary == true || manga.isLocal() {
                     HStack {
@@ -89,10 +91,19 @@ struct MangaCoverPageView: View {
                     }
                 }
             }
+#if os(macOS)
+            .fileImporter(isPresented: $showImagePicker, allowedContentTypes: [.image]) { result in
+                guard case let .success(url) = result else { return }
+                let accessing = url.startAccessingSecurityScopedResource()
+                defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                uploadedCover = NSImage(contentsOf: url)
+            }
+#else
             .sheet(isPresented: $showImagePicker) {
                 ImagePicker(image: $uploadedCover)
                     .ignoresSafeArea()
             }
+#endif
             .onChange(of: uploadedCover) { newImage in
                 guard let newImage else { return }
 
@@ -127,14 +138,44 @@ struct MangaCoverPageView: View {
         }
     }
 
+    @ViewBuilder
+    private var coverPages: some View {
+        view(coverImage: manga.cover ?? "")
+        if let error {
+            ErrorView(
+                error: error,
+                restart: { try await source?.restart() },
+                retry: loadCovers
+            )
+        } else {
+            ForEach(alternateCovers, id: \.self) { cover in
+                if cover != manga.cover {
+                    view(coverImage: cover)
+                }
+            }
+        }
+    }
+
     func view(coverImage: String) -> some View {
         VStack(alignment: .center) {
             Spacer()
             MangaCoverView(source: source, coverImage: coverImage, contentMode: .fit)
+#if !os(macOS)
                 .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 5, style: .continuous))
+#endif
                 .contextMenu {
                     if let url = URL(string: coverImage) {
                         Button {
+#if os(macOS)
+                            Task {
+                                do {
+                                    let image = try await loadImage(url: url)
+                                    PlatformShare.save(image: image, suggestedName: manga.title)
+                                } catch {
+                                    LogManager.logger.error("Error loading image: \(error)")
+                                }
+                            }
+#else
                             if let viewController = UIApplication.shared.firstKeyWindow?.rootViewController {
                                 Task {
                                     do {
@@ -145,6 +186,7 @@ struct MangaCoverPageView: View {
                                     }
                                 }
                             }
+#endif
                         } label: {
                             Label(NSLocalizedString("SAVE_TO_PHOTOS"), systemImage: "photo")
                         }

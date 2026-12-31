@@ -8,8 +8,6 @@ App/Common/AsyncDisplayKit/BaseTableViewController.swift
 App/Common/AsyncDisplayKit/BaseViewController.swift
 App/Common/Manga/MangaCollectionViewController.swift
 App/Common/Manga/OldMangaCollectionViewController.swift
-App/Common/Manga/SwiftUI/MangaCoverView.swift
-App/Common/Manga/SwiftUI/MangaGridItem.swift
 App/Common/Manga/UIKit/DoubleBadgeView.swift
 App/Common/Manga/UIKit/MangaGridCell.swift
 App/Common/Manga/UIKit/MangaListCell.swift
@@ -18,13 +16,10 @@ App/Common/Settings/SettingView.swift
 App/Common/Settings/WebView.swift
 App/Common/SwiftUI/ButtonStyles/BetterBorderedButtonStyle.swift
 App/Common/SwiftUI/ButtonStyles/ListButtonStyle.swift
-App/Common/SwiftUI/Images/SourceIconView.swift
-App/Common/SwiftUI/Modifiers/ClearStaleListSelection.swift
 App/Common/SwiftUI/Modifiers/CustomSearchable.swift
 App/Common/SwiftUI/Modifiers/InterfaceOrientationsViewModifier.swift
 App/Common/SwiftUI/Modifiers/OnReportScrollVisibilityChange.swift
 App/Common/SwiftUI/Wrappers/DocumentPickerView.swift
-App/Common/SwiftUI/Wrappers/GIFImage.swift
 App/Common/SwiftUI/Wrappers/ImagePicker.swift
 App/Common/SwiftUI/Wrappers/SafariView.swift
 App/Common/UIKit/CategorySelectViewController.swift
@@ -34,7 +29,6 @@ App/Common/UIKit/LockedPageStackView.swift
 App/Common/UIKit/MiniModalViewController.swift
 App/Common/UIKit/SelectionCheckView.swift
 App/Navigation/NavigationController.swift
-App/Navigation/NavigationCoordinator.swift
 App/Navigation/SwiftUINavigationViewController.swift
 App/Root/IncognitoBannerView.swift
 App/Root/TabBarController.swift
@@ -67,12 +61,6 @@ Features/History/HistoryView.swift
 Features/Library/AddToCategoryViewController.swift
 Features/Library/LibraryCategorySelectionHeader.swift
 Features/Library/LibraryViewController.swift
-Features/Manga/ChapterTableCell.swift
-Features/Manga/ExpandableTextView.swift
-Features/Manga/MangaCoverPageView.swift
-Features/Manga/MangaDetailsHeaderView.swift
-Features/Manga/MangaView+ViewModel.swift
-Features/Manga/MangaView.swift
 Features/Manga/MangaViewController.swift
 Features/Manga/Tracking/TrackerAddView.swift
 Features/Manga/Tracking/TrackerModalViewController.swift
@@ -88,9 +76,6 @@ Features/Reader/Page/MarkdownView.swift
 Features/Reader/Page/ReaderInfoPageView.swift
 Features/Reader/Page/ReaderPageView.swift
 Features/Reader/Page/ReaderTransitionNode.swift
-Features/Reader/Processing/CropBordersProcessor.swift
-Features/Reader/Processing/DownsampleProcessor.swift
-Features/Reader/Processing/UpscaleProcessor.swift
 Features/Reader/ReaderNavigationController.swift
 Features/Reader/ReaderSettingsView.swift
 Features/Reader/ReaderViewController.swift
@@ -175,7 +160,6 @@ Features/Search/SearchContentView.swift
 Features/Settings/YearInReview/Pages/Common/YearInReviewCover.swift
 Features/Updates/MangaUpdateItemView.swift
 Features/Updates/MangaUpdatesView.swift
-App/Common/SwiftUI/Images/SourceImageView.swift
 App/Common/Settings/SettingHeaderView.swift
 Features/Dictionary/Popup/PopupView.swift
 Features/Search/SearchContentView+ViewModel.swift

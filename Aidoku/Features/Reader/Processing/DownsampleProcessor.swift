@@ -6,7 +6,11 @@
 //
 
 import Nuke
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 struct DownsampleProcessor: ImageProcessing {
     private let size: CGSize

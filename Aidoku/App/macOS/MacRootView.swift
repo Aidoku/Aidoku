@@ -2,63 +2,150 @@
 //  MacRootView.swift
 //  Aidoku (macOS)
 //
-//  Root window content for the native macOS app. Uses NavigationSplitView so the
-//  sidebar collapses automatically in narrow (portrait-shaped) windows.
+//  Root window content for the native macOS app. NavigationSplitView gives a
+//  sidebar + detail layout in wide windows and collapses the sidebar in narrow
+//  (portrait-shaped) windows. Each section keeps its own navigation stack.
 //
 
 #if os(macOS)
 import SwiftUI
 
-struct MacRootView: View {
-    enum Tab: String, CaseIterable, Identifiable {
-        case library, browse, history, search, settings
+enum MacSection: String, CaseIterable, Identifiable {
+    case library, browse, history, search, settings
 
-        var id: String { rawValue }
+    var id: String { rawValue }
 
-        var title: String {
-            switch self {
-                case .library: NSLocalizedString("LIBRARY")
-                case .browse: NSLocalizedString("BROWSE")
-                case .history: NSLocalizedString("HISTORY")
-                case .search: NSLocalizedString("SEARCH")
-                case .settings: NSLocalizedString("SETTINGS")
-            }
-        }
-
-        var systemImage: String {
-            switch self {
-                case .library: "books.vertical.fill"
-                case .browse: "globe"
-                case .history: "clock.fill"
-                case .search: "magnifyingglass"
-                case .settings: "gear"
-            }
+    var title: String {
+        switch self {
+            case .library: NSLocalizedString("LIBRARY")
+            case .browse: NSLocalizedString("BROWSE")
+            case .history: NSLocalizedString("HISTORY")
+            case .search: NSLocalizedString("SEARCH")
+            case .settings: NSLocalizedString("SETTINGS")
         }
     }
 
+    var systemImage: String {
+        switch self {
+            case .library: "books.vertical"
+            case .browse: "globe"
+            case .history: "clock"
+            case .search: "magnifyingglass"
+            case .settings: "gear"
+        }
+    }
+
+    /// Cmd-1…Cmd-5 switch sections.
+    var shortcut: KeyEquivalent {
+        KeyEquivalent(Character("\((MacSection.allCases.firstIndex(of: self) ?? 0) + 1)"))
+    }
+}
+
+struct MacRootView: View {
     @EnvironmentObject private var appDelegate: AppDelegate
-    @State private var selection: Tab? = .library
+
+    @SceneStorage("Mac.selectedSection") private var storedSection: MacSection = .library
+    @State private var selection: MacSection? = .library
+    @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
+    /// True while the window is too narrow for sidebar + content (portrait-like).
+    @State private var isCompactWidth = false
+
+    /// Below this window width the sidebar is collapsed so content gets the full width.
+    static let compactWidthThreshold: CGFloat = 720
+    @State private var coordinators: [MacSection: NavigationCoordinator] = Dictionary(
+        uniqueKeysWithValues: MacSection.allCases.map { ($0, NavigationCoordinator()) }
+    )
 
     var body: some View {
-        NavigationSplitView {
-            List(Tab.allCases, selection: $selection) { tab in
-                Label(tab.title, systemImage: tab.systemImage)
-                    .tag(tab)
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            List(MacSection.allCases, selection: $selection) { section in
+                Label(section.title, systemImage: section.systemImage)
+                    .tag(section)
             }
-            .navigationSplitViewColumnWidth(min: 160, ideal: 200)
+            .navigationSplitViewColumnWidth(min: 150, ideal: 190, max: 260)
         } detail: {
-            // TODO(macOS-port): port the feature screens (currently UIKit-only on iOS).
-            ContentUnavailableView(
-                selection?.title ?? "Aidoku",
-                systemImage: selection?.systemImage ?? "book",
-                description: Text("Not yet available on macOS.")
-            )
+            detail(for: selection ?? .library)
+                .id(selection ?? .library)
         }
+        .navigationSplitViewStyle(.balanced)
+        .onGeometryChange(for: Bool.self) { proxy in
+            proxy.size.width < Self.compactWidthThreshold
+        } action: { isCompact in
+            guard isCompact != isCompactWidth else { return }
+            isCompactWidth = isCompact
+            // collapse in narrow windows, restore the sidebar when widened again;
+            // the toolbar toggle still lets the user override either way
+            withAnimation {
+                columnVisibility = isCompact ? .detailOnly : .automatic
+            }
+        }
+        .overlay {
+            if let session = appDelegate.readerSession {
+                MacReaderView(
+                    source: session.source,
+                    manga: session.manga,
+                    chapter: session.chapter,
+                    startPage: session.startPage
+                )
+                .id(session.id)
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: appDelegate.readerSession?.id)
         .overlay {
             if appDelegate.isLoadingIndicatorShown {
                 loadingOverlay
             }
         }
+        .background { sectionShortcuts }
+        .onAppear {
+            selection = storedSection
+            updateActiveCoordinator()
+        }
+        .onChange(of: selection) { _, newValue in
+            if let newValue { storedSection = newValue }
+            updateActiveCoordinator()
+        }
+        .onChange(of: appDelegate.requestedSection) { _, requested in
+            guard let requested, let section = MacSection(rawValue: requested) else { return }
+            selection = section
+            appDelegate.requestedSection = nil
+        }
+    }
+
+    @ViewBuilder
+    private func detail(for section: MacSection) -> some View {
+        let coordinator = coordinators[section] ?? NavigationCoordinator()
+        CoordinatedNavigationStack(coordinator: coordinator) {
+            switch section {
+                case .library:
+                    MacLibraryView()
+                default:
+                    // TODO(macOS-port): remaining sections are ported in later stages.
+                    ContentUnavailableView(
+                        section.title,
+                        systemImage: section.systemImage,
+                        description: Text(NSLocalizedString("MAC_NOT_YET_AVAILABLE"))
+                    )
+                    .navigationTitle(section.title)
+            }
+        }
+    }
+
+    private func updateActiveCoordinator() {
+        appDelegate.activeCoordinator = coordinators[selection ?? .library]
+    }
+
+    /// Hidden buttons providing Cmd-1…Cmd-5 section shortcuts.
+    private var sectionShortcuts: some View {
+        ZStack {
+            ForEach(MacSection.allCases) { section in
+                Button(section.title) { selection = section }
+                    .keyboardShortcut(section.shortcut, modifiers: .command)
+            }
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     private var loadingOverlay: some View {

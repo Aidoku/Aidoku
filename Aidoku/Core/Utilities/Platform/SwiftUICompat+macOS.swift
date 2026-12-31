@@ -11,6 +11,79 @@
 #if os(macOS)
 import SwiftUI
 
+// MARK: - EditMode
+
+/// Mirrors SwiftUI's iOS-only `EditMode`. Views that toggle it get the same state
+/// machine on macOS; list multi-selection works without an explicit edit mode on macOS.
+enum EditMode: Sendable, Hashable {
+    case inactive, transient, active
+
+    var isEditing: Bool { self != .inactive }
+}
+
+private struct EditModeKey: EnvironmentKey {
+    static let defaultValue: Binding<EditMode>? = nil
+}
+
+extension EnvironmentValues {
+    var editMode: Binding<EditMode>? {
+        get { self[EditModeKey.self] }
+        set { self[EditModeKey.self] = newValue }
+    }
+}
+
+/// Stand-in for the iOS `EditButton`.
+struct EditButton: View {
+    @Environment(\.editMode) private var editMode
+
+    var body: some View {
+        Button(editMode?.wrappedValue.isEditing == true ? NSLocalizedString("DONE") : NSLocalizedString("EDIT")) {
+            withAnimation {
+                editMode?.wrappedValue = editMode?.wrappedValue.isEditing == true ? .inactive : .active
+            }
+        }
+    }
+}
+
+// MARK: - Toolbar placements
+
+extension ToolbarItemPlacement {
+    static var topBarLeading: ToolbarItemPlacement { .navigation }
+    static var topBarTrailing: ToolbarItemPlacement { .primaryAction }
+    static var navigationBarLeading: ToolbarItemPlacement { .navigation }
+    static var navigationBarTrailing: ToolbarItemPlacement { .primaryAction }
+    /// macOS has no bottom bar; items join the window toolbar.
+    static var bottomBar: ToolbarItemPlacement { .automatic }
+}
+
+// MARK: - Full screen covers
+
+extension View {
+    /// macOS has no full-screen cover; present as a large, resizable sheet.
+    /// TODO(macOS-port): the reader uses its own window-filling presentation instead.
+    func fullScreenCover<Content: View>(
+        isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        sheet(isPresented: isPresented, onDismiss: onDismiss) {
+            content()
+                .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
+        }
+    }
+
+    func fullScreenCover<Item: Identifiable, Content: View>(
+        item: Binding<Item?>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping (Item) -> Content
+    ) -> some View {
+        sheet(item: item, onDismiss: onDismiss) { item in
+            content(item)
+                .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
+        }
+    }
+}
+
 /// Mirrors `NavigationBarItem.TitleDisplayMode`, which is unavailable on macOS.
 enum NavigationBarTitleDisplayModeCompat {
     case automatic, inline, large

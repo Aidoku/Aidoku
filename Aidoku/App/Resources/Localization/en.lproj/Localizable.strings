@@ -915,3 +915,8 @@
 "HOURS_TOTAL" = "hours total";
 "MINUTES_PER_DAY" = "minutes per day";
 "PERFECT" = "Perfect";
+
+/* macOS */
+"REFRESH_LIBRARY" = "Refresh Library";
+"CLOSE" = "Close";
+"MAC_NOT_YET_AVAILABLE" = "Not yet available on macOS.";

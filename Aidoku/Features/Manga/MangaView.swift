@@ -26,7 +26,9 @@ struct MangaView: View {
     @State private var detailsLoaded = false
     @State private var descriptionExpanded = false
 
+#if !os(macOS)
     @State private var loadingAlert: UIAlertController?
+#endif
 
     @State private var openChapter: AidokuRunner.Chapter?
 
@@ -114,9 +116,15 @@ struct MangaView: View {
             .refreshable {
                 await viewModel.refresh()
             }
+#if os(macOS)
+            .onAppear {
+                refreshController.action = { [weak viewModel] in await viewModel?.refresh() }
+            }
+#else
             .introspect(.list, on: .iOS(.v18, .v26, .v27)) { list in
                 refreshController.list = list
             }
+#endif
             .navigationBarTitleDisplayMode(.inline)
             .confirmationDialogOrAlert(
                 NSLocalizedString("REMOVE_ALL_DOWNLOADS"),
@@ -213,6 +221,7 @@ struct MangaView: View {
             .onAppear {
                 viewModel.refreshReadButtonState()
             }
+#if !os(macOS)
             .onChange(of: editMode) { mode in
                 guard let navigationController = path.rootViewController?.navigationController
                 else { return }
@@ -237,6 +246,19 @@ struct MangaView: View {
                     }
                 }
             }
+#endif
+#if os(macOS)
+            // macOS: the reader covers the whole main window (see MacRootView)
+            .onChange(of: openChapter) { _, chapter in
+                guard let chapter else { return }
+                UIApplication.shared.appDelegate?.openReader(
+                    source: viewModel.source,
+                    manga: readerManga(for: chapter),
+                    chapter: chapter
+                )
+                openChapter = nil
+            }
+#else
             .fullScreenCover(item: $openChapter) { chapter in
                 SwiftUIReaderNavigationController(
                     source: viewModel.source,
@@ -260,6 +282,7 @@ struct MangaView: View {
                 .ignoresSafeArea()
                 .navigationTransitionZoom(sourceID: chapter, in: transitionNamespace)
             }
+#endif
             .environment(\.editMode, $editMode)
             .clearsStaleListSelection(selectedChapters)
         }
@@ -309,15 +332,23 @@ extension MangaView {
                 hasOtherDownloads: !viewModel.otherDownloadedChapters.isEmpty,
                 transitionNamespace: transitionNamespace,
                 onTitlePressed: {
+#if os(macOS)
+                    UIApplication.shared.appDelegate?.search(for: viewModel.manga.title)
+#else
                     guard let tabBarController = path.rootViewController?.tabBarController as? TabBarController else {
                         return
                     }
                     tabBarController.search(for: viewModel.manga.title)
+#endif
                 },
                 onTrackerButtonPressed: {
+#if os(macOS)
+                    // TODO(macOS-port): tracker sheet (TrackerModalViewController is UIKit-only)
+#else
                     let vc = TrackerModalViewController(manga: viewModel.manga)
                     vc.modalPresentationStyle = .overFullScreen
                     path.present(vc, animated: false)
+#endif
                 },
                 onReadButtonPressed: {
                     if let nextChapter = viewModel.nextChapter {
@@ -581,6 +612,9 @@ extension MangaView {
                 downloadChapters(unread: true, limit: limit)
             },
             editCategories: {
+#if os(macOS)
+                path.present(MacCategorySelectView(manga: viewModel.manga))
+#else
                 path.present(
                     UINavigationController(
                         rootViewController: CategorySelectViewController(
@@ -588,14 +622,19 @@ extension MangaView {
                         )
                     )
                 )
+#endif
             },
             migrate: {
+#if os(macOS)
+                // TODO(macOS-port): migration flow (MigrateSelectDestinationView) is not ported yet.
+#else
                 let migrateView = MigrateSelectDestinationView(
                     selectedSeries: [viewModel.manga],
                     selectedSources: viewModel.source.flatMap { [$0.toInfo()] } ?? []
                 )
                 let viewController = SwiftUINavigationViewController(rootView: migrateView)
                 path.present(viewController)
+#endif
             },
             showShareSheet: showShareSheet(item:),
             removeDownloads: {
@@ -798,7 +837,29 @@ extension MangaView {
         }
     }
 
+#if os(macOS)
+    /// Same chapter list the iOS reader cover builds.
+    func readerManga(for chapter: AidokuRunner.Chapter) -> AidokuRunner.Manga {
+        var mangaWithFilteredChapters = viewModel.manga
+        // chapters that are only downloaded are read in order with each other
+        let chapters = if viewModel.otherDownloadedChapters.contains(chapter) {
+            viewModel.otherDownloadedChapters
+        } else {
+            viewModel.chapters
+        }
+        mangaWithFilteredChapters.chapters = if viewModel.chapterSortAscending {
+            chapters.reversed()
+        } else {
+            chapters
+        }
+        return mangaWithFilteredChapters
+    }
+#endif
+
     func showShareSheet(item: Any) {
+#if os(macOS)
+        PlatformShare.share(items: [item])
+#else
         let activityViewController = UIActivityViewController(
             activityItems: [item],
             applicationActivities: nil
@@ -813,6 +874,7 @@ extension MangaView {
             height: 0
         )
         path.present(activityViewController)
+#endif
     }
 
     func showLoadingIndicator() {
@@ -1053,6 +1115,17 @@ private struct RightNavbarButton: View, Equatable {
     }
 }
 
+#if os(macOS)
+/// macOS has no pull-to-refresh control; programmatic refreshes call the view model directly.
+@MainActor
+private class RefreshController: ObservableObject {
+    var action: (() async -> Void)?
+
+    func refresh() {
+        Task { await action?() }
+    }
+}
+#else
 // hack for programmatically starting the refresh control from swiftui
 @MainActor
 private class RefreshController: ObservableObject {
@@ -1068,3 +1141,4 @@ private class RefreshController: ObservableObject {
         refreshControl.sendActions(for: .valueChanged)
     }
 }
+#endif
