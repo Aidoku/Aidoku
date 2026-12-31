@@ -12,8 +12,9 @@ import Foundation
 class ReaderWebtoonViewModel: ReaderPagedViewModel {
     func setPages(chapter: AidokuRunner.Chapter, pages: [Page]) {
         self.chapter = chapter
-        self.pages = pages
+        self.pages = pages.filter { $0.type == .imagePage }
         if preloadedChapter == chapter {
+            preloadedChapter = nil
             preloadedPages = []
         }
     }
