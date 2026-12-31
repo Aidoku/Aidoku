@@ -242,10 +242,16 @@ struct MangaView: View {
                     source: viewModel.source,
                     manga: {
                         var mangaWithFilteredChapters = viewModel.manga
-                        mangaWithFilteredChapters.chapters = if viewModel.chapterSortAscending {
-                            viewModel.chapters.reversed()
+                        // chapters that are only downloaded are read in order with each other
+                        let chapters = if viewModel.otherDownloadedChapters.contains(chapter) {
+                            viewModel.otherDownloadedChapters
                         } else {
                             viewModel.chapters
+                        }
+                        mangaWithFilteredChapters.chapters = if viewModel.chapterSortAscending {
+                            chapters.reversed()
+                        } else {
+                            chapters
                         }
                         return mangaWithFilteredChapters
                     }(),
