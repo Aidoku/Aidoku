@@ -6,13 +6,21 @@
 //
 
 import AidokuRunner
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 @MainActor
 enum Settings {
     // All available font families on the system
     private static let availableFonts: [String] = {
+#if os(macOS)
+        var fonts = NSFontManager.shared.availableFontFamilies.sorted()
+#else
         var fonts = UIFont.familyNames.sorted()
+#endif
         // Add "System" at the beginning for the default SF font
         fonts.insert("System", at: 0)
         return fonts

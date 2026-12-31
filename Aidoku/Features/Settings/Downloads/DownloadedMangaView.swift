@@ -210,6 +210,7 @@ struct DownloadedMangaView: View {
     }
 
     private func updateEditingChrome(isEditing: Bool, animated: Bool) {
+#if !os(macOS) // macOS: SwiftUI toolbar shows the editing actions
         guard let navigationController = path.navigationController else { return }
         navigationController.setDismissGesturesEnabled(!isEditing)
         func apply() {
@@ -233,6 +234,7 @@ struct DownloadedMangaView: View {
                 navigationController.isToolbarHidden = true
             }
         }
+#endif
     }
 
     private func chapterIdentifier(for chapter: DownloadedChapterInfo) -> ChapterIdentifier {
@@ -380,6 +382,9 @@ struct DownloadedMangaView: View {
                 chapterKey: chapter.chapterId
             )
             if let url = await DownloadManager.shared.getCompressedFile(for: identifier) {
+#if os(macOS)
+                PlatformShare.share(items: [url])
+#else
                 let activityViewController = UIActivityViewController(
                     activityItems: [url],
                     applicationActivities: nil
@@ -394,6 +399,7 @@ struct DownloadedMangaView: View {
                     height: 0
                 )
                 path.present(activityViewController)
+#endif
             }
         }
     }

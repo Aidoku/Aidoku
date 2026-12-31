@@ -32,11 +32,13 @@ extension SettingsView {
     var body: some View {
         List {
             if searchText.isEmpty {
+#if !os(macOS) // TODO(macOS-port): Year in Review (UIKit vertical pager + share images)
                 if recapManager.isAvailable && !recapButtonHidden.value {
                     Group {
                         yearInReviewButton
                     }
                 }
+#endif
                 ForEach(Self.settings.indices, id: \.self) { offset in
                     let setting = Self.settings[offset]
                     SettingView(setting: setting, onChange: onSettingChange)
@@ -133,11 +135,13 @@ extension SettingsView {
             search()
         }
         .animation(.default, value: recapManager.isAvailable)
+#if !os(macOS)
         .fullScreenCover(isPresented: $showRecapSheet) {
             if let snapshot = recapManager.snapshot, let summary = snapshot.summary {
                 YearInReviewView(summary: summary, timeZone: TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current)
             }
         }
+#endif
         .alert(NSLocalizedString("YEAR_IN_REVIEW_HIDDEN"), isPresented: $showRecapHiddenAlert) {
             Button(NSLocalizedString("OK"), role: .cancel) {}
         } message: {
@@ -157,6 +161,7 @@ extension SettingsView {
         }
     }
 
+#if !os(macOS)
     @ContentBuilder
     var yearInReviewButton: some View {
         YearInReviewOpenCell {
@@ -170,6 +175,7 @@ extension SettingsView {
         .listRowInsets(.zero)
         .foregroundStyle(.primary)
     }
+#endif
 }
 
 extension SettingsView {
@@ -196,6 +202,9 @@ extension SettingsView {
     func onSettingChange(_ key: String) {
         switch key {
             case AppSettings.appearance.appearance.key, AppSettings.appearance.useSystemAppearance.key:
+#if os(macOS)
+                MacAppearance.apply()
+#else
                 if !AppSettings.appearance.useSystemAppearance.get() {
                     if AppSettings.appearance.appearance.get() == 0 {
                         UIApplication.shared.firstKeyWindow?.overrideUserInterfaceStyle = .light
@@ -205,6 +214,7 @@ extension SettingsView {
                 } else {
                     UIApplication.shared.firstKeyWindow?.overrideUserInterfaceStyle = .unspecified
                 }
+#endif
 
             case "Logs.logServer":
                 Task {
@@ -214,13 +224,21 @@ extension SettingsView {
             case "Logs.export":
                 Task {
                     let url = await LogManager.export()
+#if os(macOS)
+                    PlatformShare.share(items: [url])
+#else
                     let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
                     guard let sourceView = path.rootViewController?.view else { return }
                     vc.popoverPresentationController?.sourceView = sourceView
                     path.present(vc)
+#endif
                 }
             case "Logs.display":
+#if os(macOS)
+                path.push(MacLogView())
+#else
                 path.push(LogViewController())
+#endif
 
             case "Advanced.clearTrackedManga":
                 confirmAction(
@@ -513,11 +531,15 @@ extension SettingsView {
         .settingPageContent(pageContentHandler)
         .settingCustomContent(customContentHandler)
 
-        let controller = UIHostingController(rootView: content)
         let hasHeaderView = targetPage.icon != nil && targetPage.info != nil
+#if os(macOS)
+        path.push(content, title: hasHeaderView ? nil : targetPageSetting.title)
+#else
+        let controller = UIHostingController(rootView: content)
         controller.title = hasHeaderView ? nil : targetPageSetting.title
         controller.navigationItem.largeTitleDisplayMode = .never
         path.push(controller)
+#endif
     }
 }
 

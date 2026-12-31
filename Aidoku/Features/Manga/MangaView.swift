@@ -343,7 +343,11 @@ extension MangaView {
                 },
                 onTrackerButtonPressed: {
 #if os(macOS)
-                    // TODO(macOS-port): tracker sheet (TrackerModalViewController is UIKit-only)
+                    // the iOS modal controller only hosts TrackerListView; present it as a sheet
+                    path.present(
+                        TrackerListView(manga: viewModel.manga)
+                            .frame(minWidth: 380, idealWidth: 460, minHeight: 360, idealHeight: 560)
+                    )
 #else
                     let vc = TrackerModalViewController(manga: viewModel.manga)
                     vc.modalPresentationStyle = .overFullScreen

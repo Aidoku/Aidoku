@@ -8,7 +8,11 @@
 import AidokuRunner
 import SafariServices
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 struct TrackerView: View {
     let tracker: Tracker
@@ -30,6 +34,9 @@ struct TrackerView: View {
     @State var finishReadDate: Date?
 
     @State var stateUpdated = false
+#if os(macOS)
+    @State private var offsetFieldBox = AlertTextFieldBox()
+#endif
 
     @State var safariUrl: URL?
     @State var showSafari = false
@@ -255,6 +262,36 @@ struct TrackerView: View {
         }
     }
 
+#if os(macOS)
+    /// macOS: a number field in an alert in place of the iOS UIPickerView alert.
+    func showOffsetPicker() {
+        UIApplication.shared.appDelegate?.presentAlert(
+            title: NSLocalizedString("SET_TRACK_CHAPTER_OFFSET"),
+            message: NSLocalizedString("TRACK_CHAPTER_OFFSET_TEXT"),
+            actions: [
+                UIAlertAction(title: NSLocalizedString("CANCEL"), style: .cancel),
+                UIAlertAction(title: NSLocalizedString("OK"), style: .default) { [self] _ in
+                    guard let text = offsetField?.text, let parsed = Int(text) else { return }
+                    let value = min(500, max(-500, parsed))
+                    guard value != chapterOffset else { return }
+                    chapterOffset = value
+                    Task {
+                        await TrackerManager.shared.setTrackChapterOffset(item: item, chapterOffset: value)
+                    }
+                }
+            ],
+            textFieldHandlers: [
+                { textField in
+                    textField.text = String(chapterOffset)
+                    textField.placeholder = "0"
+                    offsetFieldBox.field = textField
+                }
+            ]
+        )
+    }
+
+    private var offsetField: UITextField? { offsetFieldBox.field }
+#else
     func showOffsetPicker() {
         let maxValue = 500
         let minValue = -500
@@ -290,8 +327,10 @@ struct TrackerView: View {
 
         UIApplication.shared.appDelegate?.visibleViewController?.present(alert, animated: true)
     }
+#endif
 }
 
+#if !os(macOS)
 private final class TrackerOffsetPickerCoordinator: NSObject, UIPickerViewDelegate, UIPickerViewDataSource {
     let minValue: Int
     let maxValue: Int
@@ -317,3 +356,11 @@ private final class TrackerOffsetPickerCoordinator: NSObject, UIPickerViewDelega
         String(minValue + row)
     }
 }
+#endif
+
+#if os(macOS)
+/// Holds the alert text field so the OK handler can read it.
+final class AlertTextFieldBox {
+    weak var field: UITextField?
+}
+#endif

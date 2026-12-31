@@ -82,6 +82,12 @@ class NavigationCoordinator: ObservableObject {
 }
 
 /// A `NavigationStack` bound to a macOS `NavigationCoordinator`.
+/// Optional handle to the enclosing stack's coordinator, for views that can't require
+/// the environment object (e.g. shared setting rows that also appear outside a stack).
+extension EnvironmentValues {
+    @Entry var macNavigationCoordinator: NavigationCoordinator?
+}
+
 struct CoordinatedNavigationStack<Root: View>: View {
     @ObservedObject var coordinator: NavigationCoordinator
     @ViewBuilder let root: () -> Root
@@ -96,6 +102,7 @@ struct CoordinatedNavigationStack<Root: View>: View {
                 }
         }
         .environmentObject(coordinator)
+        .environment(\.macNavigationCoordinator, coordinator)
         .sheet(item: $coordinator.sheet) { destination in
             destination.view
                 .environmentObject(coordinator)

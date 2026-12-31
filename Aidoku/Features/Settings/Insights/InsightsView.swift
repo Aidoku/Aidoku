@@ -31,9 +31,11 @@ struct InsightsView: View {
 
                         statsContent(width: max(0, geometry.size.width - horizontalPadding * 2))
 
+#if !os(macOS) // TODO(macOS-port): Year in Review (UIKit vertical pager + share images)
                         if recapManager.hasAvailableSnapshot {
                             yearInReviewButton
                         }
+#endif
                     }
                     .padding(.horizontal, horizontalPadding)
                     .padding(.vertical, 8)
@@ -42,11 +44,13 @@ struct InsightsView: View {
             }
         }
         .navigationTitle(NSLocalizedString("INSIGHTS"))
+#if !os(macOS)
         .fullScreenCover(isPresented: $showRecapSheet) {
             if let snapshot = recapManager.snapshot, let summary = snapshot.summary {
                 YearInReviewView(summary: summary, timeZone: TimeZone(identifier: snapshot.timeZoneIdentifier) ?? .current)
             }
         }
+#endif
         .alert(NSLocalizedString("RESET_YEAR_IN_REVIEW"), isPresented: $showRecapResetAlert) {
             Button(NSLocalizedString("CANCEL"), role: .cancel) {}
             Button(NSLocalizedString("RESET"), role: .destructive) {
@@ -178,6 +182,7 @@ struct InsightsView: View {
         }
     }
 
+#if !os(macOS)
     var yearInReviewButton: some View {
         InsightPlatterView {
             Button {
@@ -198,6 +203,7 @@ struct InsightsView: View {
         }
         .foregroundStyle(.primary)
     }
+#endif
 
     private func resetYearInReview() {
         guard !isResettingRecap else { return }

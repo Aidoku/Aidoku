@@ -56,6 +56,9 @@ struct SettingView: View {
     @StateObject private var requiresObserver: UserDefaultsObserver
 
     @FocusState private var fieldFocused: Bool
+#if os(macOS)
+    @Environment(\.macNavigationCoordinator) private var macNavigationCoordinator
+#endif
 
     // empty view controller to support login view presentation
     private static var loginShimController = LoginShimViewController()
@@ -204,6 +207,11 @@ struct SettingView: View {
 
     var body: some View {
         content
+#if os(macOS)
+            // setting rows are Buttons (often wrapping a NavigationLink); AppKit's default
+            // bordered bezel would turn each row into a grey card
+            .buttonStyle(.plain)
+#endif
             .id(setting.type.requiresKey ? key(setting.key) : String(setting.hashValue))
             .onReceive(userDefaultsObserver.$observedValues) { _ in
                 // skip the initial value load
@@ -221,6 +229,26 @@ struct SettingView: View {
                     self.requiresFalse = Self.parseRequires(value: requiresFalse, namespace: namespace).result
                 }
             }
+    }
+
+    /// iOS: NavigationLink(isActive:). macOS: the value-based NavigationStack ignores
+    /// isActive links, so the row label pushes through the stack's coordinator instead.
+    @ViewBuilder
+    func settingLink<Destination: View, Label: View>(
+        destination: Destination,
+        @ViewBuilder label: () -> Label
+    ) -> some View {
+#if os(macOS)
+        label()
+            .contentShape(Rectangle())
+            .onChange(of: pageIsActive) { _, active in
+                guard active else { return }
+                pageIsActive = false
+                macNavigationCoordinator?.push(destination)
+            }
+#else
+        NavigationLink(destination: destination, isActive: $pageIsActive, label: label)
+#endif
     }
 
     @ContentBuilder
@@ -390,15 +418,14 @@ extension SettingView {
                 pageIsActive = true
             }
         } label: {
-            NavigationLink(
+            settingLink(
                 destination: SelectDestination(
                     setting: setting,
                     value: value,
                     key: key(setting.key),
                     stringBinding: $stringBinding
                 )
-                .environment(\.settingPageContent, pageContentHandler),
-                isActive: $pageIsActive
+                .environment(\.settingPageContent, pageContentHandler)
             ) {
                 HStack {
                     Text(setting.title)
@@ -484,17 +511,17 @@ extension SettingView {
                 pageIsActive = true
             }
         } label: {
-            NavigationLink(
-                setting.title,
+            settingLink(
                 destination: MultiSelectDestination(
                     setting: setting,
                     value: value,
                     key: key(setting.key),
                     stringListBinding: $stringListBinding
                 )
-                .environment(\.settingPageContent, pageContentHandler),
-                isActive: $pageIsActive
-            )
+                .environment(\.settingPageContent, pageContentHandler)
+            ) {
+                Text(setting.title)
+            }
             .environment(\.isEnabled, true) // remove double disabled effect
             .lineLimit(1)
         }
@@ -1233,7 +1260,7 @@ extension SettingView {
                 pageIsActive = true
             }
         } label: {
-            NavigationLink(
+            settingLink(
                 destination: SettingPageDestination(
                     source: source,
                     setting: setting,
@@ -1242,8 +1269,7 @@ extension SettingView {
                     value: value
                 )
                 .environment(\.settingPageContent, pageContentHandler)
-                .environment(\.settingCustomContent, customContentHandler),
-                isActive: $pageIsActive
+                .environment(\.settingCustomContent, customContentHandler)
             ) {
                 if let icon = value.icon {
                     HStack(spacing: 15) {

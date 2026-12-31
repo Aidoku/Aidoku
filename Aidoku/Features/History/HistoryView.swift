@@ -197,12 +197,14 @@ struct HistoryView: View {
         .contentShape(Rectangle())
         .listRowSeparator(.hidden, edges: .top)
         .listRowSeparator(.visible, edges: .bottom)
+#if !os(macOS)
         .introspect(.listCell, on: .iOS(.v16, .v17, .v18, .v26, .v27)) { entity in
             // match cell background color to list background color when not selected (plain cell style)
             guard let cell = entity as? UICollectionViewListCell, cell.tag != 1 else { return }
             cell.backgroundConfiguration = UIBackgroundConfiguration.listPlainCell()
             cell.tag = 1
         }
+#endif
         .swipeActions(edge: .trailing) {
             Button {
                 entryToDelete = entry
@@ -292,12 +294,16 @@ struct HistoryView: View {
             targetManga.chapters = chapters
         }
 
+#if os(macOS)
+        let rootViewController = path.rootViewController
+#else
         // the user can navigate elsewhere while the chapters are loading
         guard
             let rootViewController = path.rootViewController,
             rootViewController.view.window != nil,
             rootViewController.navigationController?.topViewController === rootViewController
         else { return }
+#endif
 
         guard
             let chapter = nextChapter,
@@ -314,6 +320,9 @@ struct HistoryView: View {
             return
         }
 
+#if os(macOS)
+        UIApplication.shared.appDelegate?.openReader(source: source, manga: targetManga, chapter: chapter)
+#else
         let readerController = ReaderViewController(
             source: source,
             manga: targetManga,
@@ -322,6 +331,7 @@ struct HistoryView: View {
         let navigationController = ReaderNavigationController(readerViewController: readerController)
         navigationController.modalPresentationStyle = .fullScreen
         path.present(navigationController)
+#endif
     }
 
     // prompt for biometrics to unlock the view

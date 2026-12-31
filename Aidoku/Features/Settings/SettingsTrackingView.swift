@@ -150,6 +150,9 @@ struct SettingsTrackingView: View {
                 }
             }
         }
+#if os(macOS)
+        .buttonStyle(.plain) // drop AppKit's bordered bezel on the tracker rows
+#endif
         .navigationTitle(NSLocalizedString("TRACKING"))
         .alert(String(format: NSLocalizedString("LOGOUT_FROM_%@"), logoutTrackerName ?? ""), isPresented: $showLogoutAlert) {
             Button(NSLocalizedString("CANCEL"), role: .cancel) {}
@@ -308,8 +311,10 @@ extension SettingsTrackingView {
                 }
                 if let callbackURL {
                     Task { @MainActor in
+#if !os(macOS)
                         let loadingIndicator = UIActivityIndicatorView(style: .medium)
                         loadingIndicator.startAnimating()
+#endif
 
                         loadingTrackerId = tracker.id
                         await tracker.handleAuthenticationCallback(url: callbackURL)

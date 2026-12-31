@@ -318,10 +318,14 @@ extension BackupsView {
     }
 
     func export(url: URL, sourceRect: CGRect) {
+#if os(macOS)
+        PlatformShare.share(items: [url])
+#else
         let vc = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         guard let sourceView = path.rootViewController?.view else { return }
         vc.popoverPresentationController?.sourceView = sourceView
         vc.popoverPresentationController?.sourceRect = sourceRect
         path.present(vc)
+#endif
     }
 }

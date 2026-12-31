@@ -138,6 +138,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         }
 
         handleChaptersToBeDeleted()
+        MacAppearance.apply()
 
 #if DEBUG
         MacSnapshotHarness.runIfRequested(appDelegate: self)

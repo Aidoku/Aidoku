@@ -3,7 +3,11 @@
 //  Aidoku
 //
 
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 // Preset color themes for the text reader, similar to the Books app.
 enum ReaderTextTheme: String, CaseIterable {

@@ -41,11 +41,13 @@ struct MigrateSelectSeriesView: View {
         .restoresListSelectionOnAppear($selectedKeys)
         .navigationTitle(sourceName)
         .navigationBarTitleDisplayMode(.inline)
+#if !os(macOS)
         .onAppear {
             guard let navigationController = path.rootViewController as? UINavigationController else { return }
             navigationController.isToolbarHidden = false
             navigationController.toolbar.alpha = 1
         }
+#endif
 
         if #available(iOS 26.0, *) {
             list

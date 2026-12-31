@@ -249,6 +249,9 @@ struct DownloadsView: View {
     }
 
     private func updateEditingChrome(isEditing: Bool, animated: Bool) {
+#if os(macOS)
+        // macOS: the SwiftUI toolbar shows the editing actions; no UIKit navigation chrome to adjust
+#else
         guard let navigationController = path.navigationController else { return }
         navigationController.setDismissGesturesEnabled(!isEditing)
         func apply() {
@@ -272,6 +275,7 @@ struct DownloadsView: View {
                 navigationController.isToolbarHidden = true
             }
         }
+#endif
     }
 }
 

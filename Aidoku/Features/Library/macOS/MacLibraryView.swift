@@ -237,6 +237,7 @@ struct MacLibraryView: View {
 
     @State private var removeCandidates: [MangaInfo] = []
     @State private var showRemoveConfirm = false
+    @State private var showDownloadQueue = false
 
     var body: some View {
         content
@@ -249,6 +250,18 @@ struct MacLibraryView: View {
                     : NSLocalizedString("CATEGORY_SEARCH")
             )
             .toolbar { toolbarContent }
+            .sheet(isPresented: $showDownloadQueue) {
+                NavigationStack {
+                    DownloadQueueView()
+                        .navigationTitle(NSLocalizedString("DOWNLOAD_QUEUE"))
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(NSLocalizedString("DONE")) { showDownloadQueue = false }
+                            }
+                        }
+                }
+                .frame(minWidth: 380, idealWidth: 480, minHeight: 360, idealHeight: 560)
+            }
             .task { await store.start() }
             .confirmationDialog(
                 NSLocalizedString("REMOVE_FROM_LIBRARY_CONFIRM"),
@@ -421,6 +434,18 @@ struct MacLibraryView: View {
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            Button {
+                path.push(MangaUpdatesView(), title: NSLocalizedString("MANGA_UPDATES"))
+            } label: {
+                Label(NSLocalizedString("MANGA_UPDATES"), systemImage: "bell")
+            }
+            .help(NSLocalizedString("MANGA_UPDATES"))
+            Button {
+                showDownloadQueue = true
+            } label: {
+                Label(NSLocalizedString("DOWNLOAD_QUEUE"), systemImage: "square.and.arrow.down")
+            }
+            .help(NSLocalizedString("DOWNLOAD_QUEUE"))
             if !store.categories.isEmpty || !store.filterGroups.isEmpty {
                 categoryMenu
             }

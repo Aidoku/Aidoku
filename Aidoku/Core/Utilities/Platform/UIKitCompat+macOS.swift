@@ -134,6 +134,16 @@ struct UITraitCollection: Sendable {
 }
 
 extension NSColor {
+    /// Resolves a dynamic color for a light/dark style, like UIColor.resolvedColor(with:).
+    func resolvedColor(with traits: UITraitCollection) -> NSColor {
+        let appearance = NSAppearance(named: traits.userInterfaceStyle == .dark ? .darkAqua : .aqua) ?? .currentDrawing()
+        var resolved = self
+        appearance.performAsCurrentDrawingAppearance {
+            resolved = self.usingColorSpace(.deviceRGB) ?? self
+        }
+        return resolved
+    }
+
     convenience init(dynamicProvider: @escaping @Sendable (UITraitCollection) -> NSColor) {
         self.init(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -187,6 +197,26 @@ final class UIScreen {
 
     var bounds: CGRect {
         NSScreen.main?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
+    }
+}
+
+// MARK: - Image tinting
+
+extension NSImage {
+    enum RenderingMode: Sendable {
+        case automatic, alwaysOriginal, alwaysTemplate
+    }
+
+    /// UIKit-style tinted copy of a (symbol) image.
+    func withTintColor(_ color: NSColor, renderingMode: RenderingMode = .automatic) -> NSImage {
+        let tinted = NSImage(size: size, flipped: false) { rect in
+            self.draw(in: rect)
+            color.set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+        tinted.isTemplate = renderingMode == .alwaysTemplate
+        return tinted
     }
 }
 

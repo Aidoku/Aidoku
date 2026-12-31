@@ -51,11 +51,16 @@ enum MacSnapshotHarness {
             } else if ProcessInfo.processInfo.arguments.contains("-snapshotManga") {
                 await snapshotManga(appDelegate: appDelegate, directory: directory)
             } else {
+                var shots: [(name: String, size: NSSize, before: (@MainActor () -> Void)?)] = sizes.map { ($0.name, $0.size, nil) }
+                if let point = clickPoint {
+                    // also capture after clicking a point (top-left window coordinates, landscape size)
+                    shots.append(("landscape-clicked", sizes[0].size, { click(at: point) }))
+                }
                 await render(
                     MacRootView(initialSection: requestedSection.flatMap(MacSection.init(rawValue:)))
                         .environmentObject(appDelegate)
                         .tint(.pink),
-                    shots: sizes.map { ($0.name, $0.size, nil) },
+                    shots: shots,
                     directory: directory
                 )
             }
@@ -164,6 +169,36 @@ enum MacSnapshotHarness {
         )
     }
 
+    /// `-snapshotClick x,y`: a point in top-left window coordinates to click before an extra shot.
+    static var clickPoint: NSPoint? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-snapshotClick"), index + 1 < args.count else { return nil }
+        let parts = args[index + 1].split(separator: ",").compactMap { Double($0) }
+        guard parts.count == 2 else { return nil }
+        return NSPoint(x: parts[0], y: parts[1])
+    }
+
+    /// Synthesizes a left click in the harness panel.
+    private static func click(at point: NSPoint) {
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0 is NSPanel }) else { return }
+        let location = NSPoint(x: point.x, y: window.frame.height - point.y)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(
+                with: type,
+                location: location,
+                modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: 1
+            ) {
+                window.sendEvent(event)
+            }
+        }
+    }
+
     /// Sends a key down to the key window (drives the reader's onKeyPress handler).
     private static func postKey(_ key: KeyEquivalent) {
         let characters: String = switch key {
@@ -246,6 +281,9 @@ enum MacSnapshotHarness {
             if let before {
                 before()
                 try? await Task.sleep(for: .seconds(1))
+            }
+            if let sheet = panel.attachedSheet {
+                print("snapshot: \(name) has attached sheet \(type(of: sheet)) \(Int(sheet.frame.width))x\(Int(sheet.frame.height))")
             }
             let actual = panel.contentLayoutRect.size
             let url = directory.appendingPathComponent("\(name).png")

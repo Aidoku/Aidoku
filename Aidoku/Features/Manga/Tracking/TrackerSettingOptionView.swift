@@ -32,7 +32,12 @@ struct TrackerSettingOptionView: View {
     var numberType: NumberType = .int
 
     private let dateFormatter: DateFormatter
+#if os(macOS)
+    @State private var showCounterPopover = false
+    private let maxCount: Float
+#else
     private let coordinator: TrackerSettingOptionViewCoordinator
+#endif
 
     @Environment(\.colorScheme) private var colorScheme
 
@@ -70,11 +75,15 @@ struct TrackerSettingOptionView: View {
         dateFormatter.dateStyle = .short
         dateFormatter.timeStyle = .none
 
+#if os(macOS)
+        maxCount = total.wrappedValue == 0 || total.wrappedValue == nil ? 2000 : total.wrappedValue!
+#else
         coordinator = TrackerSettingOptionViewCoordinator(
             // FIXME: probably not gonna need more than 2k chapters, right?
             total: Int(total.wrappedValue == 0 || total.wrappedValue == nil ? 2000 : total.wrappedValue!),
             numberType: numberType
         )
+#endif
     }
 
     var body: some View {
@@ -85,7 +94,11 @@ struct TrackerSettingOptionView: View {
             HStack {
                 if type == .counter {
                     Button {
+#if os(macOS)
+                        showCounterPopover = true
+#else
                         showPicker()
+#endif
                     } label: {
                         Text(
                             // swiftlint:disable:next empty_count
@@ -96,6 +109,10 @@ struct TrackerSettingOptionView: View {
                             .font(.system(size: 14))
                             .foregroundColor(Color(.label))
                     }
+#if os(macOS)
+                    .buttonStyle(.plain)
+                    .popover(isPresented: $showCounterPopover) { counterEditor }
+#endif
                 }
                 if type == .date {
                     ZStack {
@@ -161,6 +178,30 @@ struct TrackerSettingOptionView: View {
         }
     }
 
+#if os(macOS)
+    /// macOS replacement for the iOS UIPickerView alert: a stepper + number field.
+    private var counterEditor: some View {
+        let step: Float = numberType == .int ? 1 : 0.1
+        let value = Binding<Float>(
+            get: { count ?? 0 },
+            set: { count = min(max(0, $0), maxCount) }
+        )
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            HStack {
+                TextField(title, value: value, format: .number.precision(.fractionLength(numberType == .int ? 0 : 1)))
+                    .frame(width: 80)
+                Stepper(title, value: value, in: 0...maxCount, step: step)
+                    .labelsHidden()
+                if let total, total > 0 {
+                    Text("/ " + String(format: numberType == .int ? "%.0f" : "%.1f", total))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding()
+    }
+#else
     func showPicker() {
         coordinator.pickerView.selectRow(numberType == .int ? Int(count ?? 0) : Int((count ?? 0) * 10), inComponent: 0, animated: false)
 
@@ -180,4 +221,5 @@ struct TrackerSettingOptionView: View {
         alert.addAction(UIAlertAction(title: NSLocalizedString("CANCEL"), style: .cancel, handler: nil))
         UIApplication.shared.appDelegate?.visibleViewController?.present(alert, animated: true)
     }
+#endif
 }

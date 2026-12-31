@@ -7,7 +7,11 @@
 
 import AidokuRunner
 import SwiftUI
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 @available(iOS 18.0, *)
 struct DictionaryVocabDetailsView: View {

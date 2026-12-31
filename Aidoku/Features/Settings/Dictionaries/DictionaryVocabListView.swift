@@ -122,10 +122,12 @@ struct DictionaryVocabListView: View {
                 $0
             }
         }
+#if !os(macOS) // TODO(macOS-port): vocab details (UITextView-based Anki view)
         .sheet(item: $selectedEntry) { entry in
             DictionaryVocabDetailsView(entry: entry)
                 .navigationTransitionZoom(sourceID: entry, in: zoomNamespace)
         }
+#endif
         .task {
             guard !isLoaded else { return }
             await load()
@@ -169,6 +171,9 @@ struct DictionaryVocabListView: View {
                 .appendingPathExtension("json")
             try data.write(to: url, options: .atomic)
 
+#if os(macOS)
+            PlatformShare.share(items: [url])
+#else
             let viewController = UIActivityViewController(activityItems: [url], applicationActivities: nil)
             guard let sourceView = path.rootViewController?.view else { return }
             viewController.popoverPresentationController?.sourceView = sourceView
@@ -179,6 +184,7 @@ struct DictionaryVocabListView: View {
                 height: 0
             )
             path.present(viewController)
+#endif
         } catch {
             LogManager.logger.error("Failed to export vocabulary: \(error)")
         }

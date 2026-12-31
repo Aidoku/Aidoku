@@ -248,19 +248,7 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/History/HistoryView+ViewModel.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/History/HistoryView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Library/AddToCategoryViewController.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Library/DownloadQueueView.swift" = (
 					ios,
 					maccatalyst,
 				);
@@ -276,55 +264,11 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/Manga/Tracking/TrackerAddView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/Tracking/TrackerListView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Manga/Tracking/TrackerModalViewController.swift" = (
 					ios,
 					maccatalyst,
 				);
-				"Features/Manga/Tracking/TrackerSearchView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/Tracking/TrackerSettingOptionView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Manga/Tracking/TrackerSettingOptionViewCoordinator.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/Tracking/TrackerUnavailableItemView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Manga/Tracking/TrackerView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Migration/MigrateResultsView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Migration/MigrateSelectDestinationView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Migration/MigrateSelectSeriesView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Migration/MigrateSingleSearchView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Migration/MigrateSourcesView.swift" = (
 					ios,
 					maccatalyst,
 				);
@@ -412,10 +356,6 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/Reader/Readers/Text/ReaderTextTheme.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Reader/Readers/Text/Scroll/HostingController.swift" = (
 					ios,
 					maccatalyst,
@@ -480,79 +420,11 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/Settings/Backups/AutomaticBackupsView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Backups/BackupsView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Categories/CategoriesView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Categories/FilterGroupsView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Dictionaries/DictionaryListView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Settings/Dictionaries/DictionaryVocabDetailsView.swift" = (
 					ios,
 					maccatalyst,
 				);
-				"Features/Settings/Dictionaries/DictionaryVocabListView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Downloads/DownloadedMangaView+ViewModel.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Downloads/DownloadedMangaView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Downloads/DownloadsView+ViewModel.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Downloads/DownloadsView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Insights/InsightsView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Settings/LogViewController.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/Settings.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/SettingsAboutView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/SettingsTrackingView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/SettingsView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/SourceListsView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Settings/UpscaleModelListView.swift" = (
 					ios,
 					maccatalyst,
 				);
@@ -721,14 +593,6 @@
 					maccatalyst,
 				);
 				"Features/Source/SourceSearchViewController.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Updates/MangaUpdateItemView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Updates/MangaUpdatesView.swift" = (
 					ios,
 					maccatalyst,
 				);

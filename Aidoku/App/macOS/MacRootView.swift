@@ -119,14 +119,10 @@ struct MacRootView: View {
                     MacBrowseView()
                 case .search:
                     MacSearchView()
-                default:
-                    // TODO(macOS-port): remaining sections are ported in later stages.
-                    ContentUnavailableView(
-                        section.title,
-                        systemImage: section.systemImage,
-                        description: Text(NSLocalizedString("MAC_NOT_YET_AVAILABLE"))
-                    )
-                    .navigationTitle(section.title)
+                case .history:
+                    HistoryView()
+                case .settings:
+                    SettingsView()
             }
         }
     }
