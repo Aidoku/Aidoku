@@ -21,9 +21,9 @@ struct MigrateResultsView: View {
     }
 
     @State private var sourceNames: [String: String] = [:]
-    @State private var didFirstLoad = false
     @State private var isLoading = true
     @State private var showingConfirmAlert = false
+    @State private var searcher = MigrationSearcher()
     @State private var migratedManga: [MangaIdentifier: AidokuRunner.Manga?] = [:]
     @State private var newChapters: [MangaIdentifier: [AidokuRunner.Chapter]] = [:]
     @State private var states: [MangaIdentifier: MigrationState] = [:]
@@ -53,6 +53,7 @@ struct MigrateResultsView: View {
                     toManga: result,
                     state: states[series.identifier, default: .idle],
                     targetSources: targetSources,
+                    searcher: searcher,
                     remove: {
                         remove(manga: series)
                     }
@@ -105,8 +106,8 @@ struct MigrateResultsView: View {
             Text(NSLocalizedString("MIGRATE_CONFIRM_TEXT"))
         }
         .task {
-            guard !didFirstLoad else { return }
-            didFirstLoad = true
+            // pushing another screen cancels this, and it runs again on return, so resume unfinished matching
+            guard isLoading else { return }
             await loadSourceNames()
             await startMatching()
         }
@@ -115,8 +116,8 @@ struct MigrateResultsView: View {
 
 extension MigrateResultsView {
     func remove(manga: AidokuRunner.Manga) {
-        selectedSeries.removeAll { $0.key == manga.key }
         let key = manga.identifier
+        selectedSeries.removeAll { $0.identifier == key }
         newChapters.removeValue(forKey: key)
         migratedManga.removeValue(forKey: key)
         states.removeValue(forKey: key)
@@ -126,7 +127,10 @@ extension MigrateResultsView {
         .init(
             get: { self.migratedManga[key, default: nil] },
             set: {
+                guard self.selectedSeries.contains(where: { $0.identifier == key }) else { return }
                 self.migratedManga[key] = $0
+                // also stops a running search from overwriting a manual match
+                self.states[key] = $0 == nil ? .failed : .done
                 self.newChapters.removeValue(forKey: key)
             }
         )
@@ -143,59 +147,78 @@ extension MigrateResultsView {
         self.sourceNames = sourceNames
     }
 
+    /// When cancelled, unfinished series are left as running so that calling this again resumes them.
     func startMatching() async {
-        selectedSeries.forEach {
-            states[$0.identifier] = .running
+        // match from a snapshot, since series can be removed while searching
+        let pendingSeries = selectedSeries.filter {
+            switch states[$0.identifier, default: .idle] {
+                case .idle, .running: true
+                case .failed, .done: false
+            }
+        }
+        for series in pendingSeries {
+            states[series.identifier] = .running
         }
 
-        // sources freeze if we run too many tasks concurrently, so we limit it
-        let maxConcurrentTasks = 3
+        enum SearchOutcome {
+            case found(AidokuRunner.Manga)
+            case notFound
+            case cancelled
+        }
 
-        nonisolated func search(for manga: AidokuRunner.Manga) async -> (MangaIdentifier, AidokuRunner.Manga?) {
+        let targetSources = targetSources
+        let searcher = searcher
+
+        @Sendable nonisolated func search(for manga: AidokuRunner.Manga) async -> (MangaIdentifier, SearchOutcome) {
             // check sources until a manga is found
             for source in targetSources {
-                let search = try? await source.getSearchMangaList(query: manga.title, page: 1, filters: [])
-                if let newManga = search?.entries.first {
-                    return (manga.identifier, newManga)
+                let result = await searcher.search(source: source, query: manga.title)
+                guard !Task.isCancelled else {
+                    return (manga.identifier, .cancelled)
+                }
+                if let newManga = result?.entries.first {
+                    return (manga.identifier, .found(newManga))
                 }
             }
             // didn't find a manga in any of the sources
-            return (manga.identifier, nil)
+            return (manga.identifier, .notFound)
         }
 
-        await withTaskGroup(of: (MangaIdentifier, AidokuRunner.Manga?).self) { group in
-            // add the initial tasks to the group
-            for i in 0..<min(selectedSeries.count, maxConcurrentTasks) {
-                let manga = selectedSeries[i]
-                group.addTask {
-                    await search(for: manga)
-                }
-            }
+        await withTaskGroup(of: (MangaIdentifier, SearchOutcome).self) { group in
+            var remainingSeries = pendingSeries[...]
+            var activeTasks = 0
 
-            var index = maxConcurrentTasks
-            while let (key, result) = await group.next() {
-                if index < selectedSeries.count {
-                    // once a task completes, we can start a new one if there are still series left
-                    let manga = selectedSeries[index]
-                    group.addTask {
+            while !Task.isCancelled {
+                while activeTasks < MigrationSearcher.maxConcurrentRequests, let manga = remainingSeries.popFirst() {
+                    // removed or manually matched series are no longer running
+                    guard states[manga.identifier] == .running else { continue }
+                    let added = group.addTaskUnlessCancelled {
                         await search(for: manga)
                     }
-                    index += 1
+                    guard added else { return }
+                    activeTasks += 1
                 }
 
-                // handle result
-                await MainActor.run {
-                    if let result {
+                guard let (key, outcome) = await group.next() else { break }
+                activeTasks -= 1
+
+                guard !Task.isCancelled, states[key] == .running else { continue }
+
+                switch outcome {
+                    case .found(let result):
                         withAnimation {
                             migratedManga[key] = result
                             states[key] = .done
                         }
-                    } else {
+                    case .notFound:
                         states[key] = .failed
-                    }
+                    case .cancelled:
+                        break
                 }
             }
         }
+
+        guard !Task.isCancelled else { return }
 
         withAnimation {
             isLoading = false
@@ -245,6 +268,7 @@ extension MigrateResultsView {
         @Binding var toManga: AidokuRunner.Manga?
         let state: MigrationState
         let targetSources: [AidokuRunner.Source]
+        let searcher: MigrationSearcher
         let remove: () -> Void
 
         private let maxCoverHeight: CGFloat = 240
@@ -329,7 +353,8 @@ extension MigrateResultsView {
                 path.push(MigrateSingleSearchView(
                     targetSources: targetSources,
                     selectedSeries: fromManga,
-                    resultSeries: $toManga
+                    resultSeries: $toManga,
+                    searcher: searcher
                 ))
             } label: {
                 Label(NSLocalizedString("SEARCH_MANUALLY"), systemImage: "magnifyingglass")

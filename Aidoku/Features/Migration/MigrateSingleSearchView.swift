@@ -25,13 +25,18 @@ struct MigrateSingleSearchView: View {
         }
     }
 
+    struct SearchRequest: Equatable {
+        let id = UUID()
+        let query: String
+    }
+
     @State private var query: String
     @State private var results: [SearchResult] = []
-    @State private var searchTask: Task<Void, Never>?
+    @State private var searchRequest: SearchRequest?
+    @State private var searchedSourceKeys: Set<String> = []
+    @State private var searcher: MigrationSearcher
     @State private var targetSeries: AidokuRunner.Manga?
     @State private var isMigrating = false
-    @State private var isLoading = false
-    @State private var didFirstLoad = false
     @State private var showMigrateAlert = false
 
     @EnvironmentObject private var path: NavigationCoordinator
@@ -41,12 +46,15 @@ struct MigrateSingleSearchView: View {
     init(
         targetSources: [AidokuRunner.Source],
         selectedSeries: AidokuRunner.Manga,
-        resultSeries: Binding<AidokuRunner.Manga?>? = nil
+        resultSeries: Binding<AidokuRunner.Manga?>? = nil,
+        searcher: MigrationSearcher = .init()
     ) {
         self.targetSources = targetSources
         self.selectedSeries = selectedSeries
         self.resultSeries = resultSeries
         self._query = State(initialValue: selectedSeries.title)
+        self._searchRequest = State(initialValue: SearchRequest(query: selectedSeries.title))
+        self._searcher = State(initialValue: searcher)
     }
 
     var body: some View {
@@ -112,11 +120,7 @@ struct MigrateSingleSearchView: View {
             hidesNavigationBarDuringPresentation: false,
             hidesSearchBarWhenScrolling: false,
             onSubmit: {
-                if query.isEmpty {
-                    results = []
-                } else {
-                    search()
-                }
+                startSearch()
             }
         )
         .environment(\.autocorrectionDisabled, true)
@@ -139,10 +143,9 @@ struct MigrateSingleSearchView: View {
                 path.push(MangaViewController(manga: targetSeries, parent: path.rootViewController))
             }
         }
-        .onAppear {
-            guard !didFirstLoad else { return }
-            didFirstLoad = true
-            search()
+        .task(id: searchRequest) {
+            // pushing another screen cancels this, and it runs again on return, so resume unfinished searches
+            await search()
         }
     }
 }
@@ -177,64 +180,50 @@ extension MigrateSingleSearchView {
 }
 
 extension MigrateSingleSearchView {
-    func search(delay: Bool = false) {
-        searchTask?.cancel()
-        searchTask = Task {
-            if delay {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-            }
-            guard !Task.isCancelled else {
-                return
-            }
+    func startSearch() {
+        results = []
+        searchedSourceKeys = []
+        searchRequest = query.isEmpty ? nil : SearchRequest(query: query)
+    }
 
-            withAnimation {
-                results = []
-                isLoading = true
-            }
-            let searchText: String
-            if query.isEmpty {
-                searchText = selectedSeries.title
-            } else {
-                searchText = query
-            }
+    func search() async {
+        guard let request = searchRequest else { return }
 
-            // sources freeze if we run too many tasks concurrently, so we limit it
-            let maxConcurrentTasks = 3
+        // the task is only cancelled on the next view update, so also check that the request wasn't replaced
+        func isCurrent() -> Bool {
+            !Task.isCancelled && searchRequest == request
+        }
 
-            await withTaskGroup(of: (AidokuRunner.Source, AidokuRunner.MangaPageResult?).self) { group in
-                // add the initial tasks to the group
-                for i in 0..<min(targetSources.count, maxConcurrentTasks) {
-                    let source = targetSources[i]
-                    group.addTask {
-                        let result = try? await source.getSearchMangaList(query: searchText, page: 1, filters: [])
-                        return (source, result)
+        let searcher = searcher
+
+        await withTaskGroup(of: (AidokuRunner.Source, AidokuRunner.MangaPageResult?).self) { group in
+            var remainingSources = targetSources.filter { !searchedSourceKeys.contains($0.key) }[...]
+            var activeTasks = 0
+
+            while isCurrent() {
+                while activeTasks < MigrationSearcher.maxConcurrentRequests, let source = remainingSources.popFirst() {
+                    let added = group.addTaskUnlessCancelled {
+                        (source, await searcher.search(source: source, query: request.query))
                     }
+                    guard added else { return }
+                    activeTasks += 1
                 }
-                var index = maxConcurrentTasks
-                for await (source, result) in group {
-                    if index < targetSources.count {
-                        // once a task completes, we can start a new one if there are still sources left
-                        let source = targetSources[index]
-                        group.addTask {
-                            let result = try? await source.getSearchMangaList(query: searchText, page: 1, filters: [])
-                            return (source, result)
-                        }
-                        index += 1
-                    }
 
-                    if let result {
-                        withAnimation {
-                            results.append(.init(source: source, result: result))
-                        }
+                guard let (source, result) = await group.next() else { break }
+                activeTasks -= 1
+
+                guard isCurrent() else { break }
+
+                searchedSourceKeys.insert(source.key)
+                if let result {
+                    withAnimation {
+                        results.append(.init(source: source, result: result))
                     }
                 }
             }
 
-            guard !Task.isCancelled else { return }
-
-            withAnimation {
-                isLoading = false
-            }
+            // don't let a replaced search continue requesting sources
+            group.cancelAll()
         }
     }
 }
