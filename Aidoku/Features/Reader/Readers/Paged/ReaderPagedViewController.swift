@@ -1183,6 +1183,34 @@ extension ReaderPagedViewController: UIPageViewControllerDataSource {
     }
 }
 
+extension ReaderPagedViewController {
+    var translationImageViews: [UIImageView] {
+        visiblePageControllers().compactMap { $0.pageView?.imageView }.filter { $0.image != nil }
+    }
+
+    var translationImageView: UIImageView? { translationImageViews.first }
+
+    var nextTranslationImage: UIImage? {
+        let displayed = visiblePageControllers().compactMap { pageViewControllers.firstIndex(of: $0) }
+        guard let last = displayed.max(), let next = pageViewControllers[safe: last + 1],
+              case .page = next.type, pageIndex(from: last + 1) <= displayPageCount else { return nil }
+        return next.pageView?.imageView.image
+    }
+
+    private func visiblePageControllers() -> [ReaderPageViewController] {
+        guard let currentVCs = pageViewController.viewControllers else { return [] }
+        return currentVCs.flatMap { controller -> [ReaderPageViewController] in
+            if let pageVC = controller as? ReaderPageViewController {
+                return [pageVC]
+            }
+            if let doublePageVC = controller as? ReaderDoublePageViewController {
+                return [doublePageVC.firstPageController, doublePageVC.secondPageController]
+            }
+            return []
+        }
+    }
+}
+
 // MARK: - Dictionary Lookup
 @available(iOS 18.0, *)
 extension ReaderPagedViewController: @MainActor ReaderDictionaryReader {
@@ -1206,19 +1234,6 @@ extension ReaderPagedViewController: @MainActor ReaderDictionaryReader {
             }
         }
         return nil
-    }
-
-    private func visiblePageControllers() -> [ReaderPageViewController] {
-        guard let currentVCs = pageViewController.viewControllers else { return [] }
-        return currentVCs.flatMap { controller -> [ReaderPageViewController] in
-            if let pageVC = controller as? ReaderPageViewController {
-                return [pageVC]
-            }
-            if let doublePageVC = controller as? ReaderDoublePageViewController {
-                return [doublePageVC.firstPageController, doublePageVC.secondPageController]
-            }
-            return []
-        }
     }
 
     func setDictionaryOverlayTapHandler(_ handler: ((String, String, CGRect, [CGRect]) -> Void)?) {
@@ -1356,6 +1371,9 @@ extension ReaderPagedViewController: UIContextMenuInteractionDelegate {
                 }
             }
 
+            if let owner = self.delegate as? ReaderViewController {
+                actions.insert(owner.translation.action(for: pageView), at: 0)
+            }
             return UIMenu(title: "", children: actions)
         })
     }

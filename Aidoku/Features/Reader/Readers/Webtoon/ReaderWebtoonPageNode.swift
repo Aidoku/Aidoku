@@ -533,6 +533,7 @@ extension ReaderWebtoonPageNode {
                     .forEach { imageNode.view.removeInteraction($0) }
                 if let delegate {
                     imageNode.addInteraction(UIContextMenuInteraction(delegate: delegate))
+                    (delegate.delegate as? ReaderViewController)?.translation.schedule()
                 }
 
                 if

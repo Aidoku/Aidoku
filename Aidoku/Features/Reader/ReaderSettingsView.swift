@@ -11,9 +11,12 @@ struct ReaderSettingsView: View {
     let mangaId: MangaIdentifier
     let reader: ReaderViewController.Reader
     let chapterLanguage: String?
+    let onClose: () -> Void
 
     @State private var sourceLanguageCodes: [String] = []
     @State private var sourceLanguageTitles: [String] = []
+    @State private var translationConfig = PageTranslationConfig.current
+    @State private var translationError: String?
 
     @State private var readingMode: ReadingMode?
     @State private var tapZones: DefaultTapZones
@@ -35,12 +38,11 @@ struct ReaderSettingsView: View {
         return fonts
     }()
 
-    @Environment(\.dismiss) private var dismiss
-
-    init(mangaId: MangaIdentifier, reader: ReaderViewController.Reader, chapterLanguage: String?) {
+    init(mangaId: MangaIdentifier, reader: ReaderViewController.Reader, chapterLanguage: String?, onClose: @escaping () -> Void) {
         self.mangaId = mangaId
         self.reader = reader
         self.chapterLanguage = chapterLanguage
+        self.onClose = onClose
 
         self._readingMode = State(
             initialValue: UserDefaults.standard.string(forKey: "Reader.readingMode.\(mangaId)")
@@ -61,6 +63,10 @@ struct ReaderSettingsView: View {
     var body: some View {
         PlatformNavigationStack {
             List {
+                if reader != .text {
+                    translationSection
+                }
+
                 generalSection
 
                 if #available(iOS 18.0, *), reader != .text {
@@ -160,10 +166,13 @@ struct ReaderSettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    CloseButton {
-                        dismiss()
-                    }
+                    CloseButton(action: onClose)
                 }
+            }
+            .onAppear { translationConfig = .current }
+            .onReceive(NotificationCenter.default.publisher(for: PageTranslationConfig.changed)) { _ in
+                translationConfig = .current
+                translationError = nil
             }
             .onReceive(NotificationCenter.default.publisher(for: .readerReadingMode)) { _ in
                 readingMode = UserDefaults.standard.string(forKey: "Reader.readingMode.\(mangaId)").flatMap(ReadingMode.init)
@@ -192,6 +201,50 @@ struct ReaderSettingsView: View {
 }
 
 extension ReaderSettingsView {
+    private var translationSection: some View {
+        let config = translationConfig
+        let unavailable = config.provider == .shortcut || (try? config.validate()) == nil
+        return Section {
+            Toggle(NSLocalizedString("PAGE_TRANSLATION_AUTO"), isOn: Binding(
+                get: { translationConfig.automaticallyTranslates },
+                set: { enabled in
+                    do {
+                        try PageTranslationConfig.setAutomatic(enabled)
+                    } catch {
+                        translationError = error.localizedDescription
+                    }
+                }
+            ))
+            .accessibilityIdentifier("Reader.automaticTranslation")
+            .disabled(unavailable && !config.automaticallyTranslates)
+            NavigationLink(destination: PageTranslationSettings()) {
+                HStack {
+                    Label(NSLocalizedString("PAGE_TRANSLATION"), systemImage: "character.bubble")
+                    Spacer()
+                    Text(translationProviderTitle).foregroundStyle(.secondary)
+                }
+            }
+        } footer: {
+            if let translationError {
+                Text(translationError).foregroundStyle(.red)
+            } else if unavailable {
+                Text(NSLocalizedString("PAGE_TRANSLATION_AUTO_SETUP"))
+            } else {
+                Text(NSLocalizedString(config.provider == .device ? "PAGE_TRANSLATION_AUTO_LOCAL" : "PAGE_TRANSLATION_AUTO_REMOTE"))
+            }
+        }
+    }
+
+    private var translationProviderTitle: String {
+        switch translationConfig.provider {
+            case .device: return NSLocalizedString("PAGE_TRANSLATION_DEVICE")
+            case .chatGPT: return NSLocalizedString("PAGE_TRANSLATION_CHATGPT")
+            case .gemini: return "Gemini API"
+            case .api: return NSLocalizedString("PAGE_TRANSLATION_API")
+            case .shortcut: return NSLocalizedString("PAGE_TRANSLATION_SHORTCUT")
+        }
+    }
+
     var generalSection: some View {
         Section(NSLocalizedString("GENERAL")) {
             if reader != .text {

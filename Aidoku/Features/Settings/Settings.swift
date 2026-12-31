@@ -72,6 +72,11 @@ enum Settings {
                     inlineTitle: true,
                     icon: .system(name: "book.fill", color: "green")
                 ))
+            ),
+            .init(
+                key: "Reader.pageTranslation",
+                title: NSLocalizedString("PAGE_TRANSLATION"),
+                value: .page(.init(items: [], inlineTitle: true, icon: .system(name: "character.bubble", color: "blue")))
             )
         ] + {
             if #available(iOS 18.0, *) {
