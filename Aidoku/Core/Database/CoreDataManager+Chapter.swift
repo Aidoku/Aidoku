@@ -236,6 +236,11 @@ extension CoreDataManager {
         scanlators: [String]?,
         context: NSManagedObjectContext
     ) -> Int {
+        let scanlators: [String]? = if scanlators?.isEmpty ?? true {
+            nil
+        } else {
+            scanlators
+        }
         let request = ChapterObject.fetchRequest()
         if let scanlators, let lang {
             request.predicate = NSPredicate(
