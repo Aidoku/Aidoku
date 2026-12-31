@@ -23,6 +23,9 @@ struct MigrateResultsView: View {
     @State private var sourceNames: [String: String] = [:]
     @State private var isLoading = true
     @State private var showingConfirmAlert = false
+    @State private var showingFailureAlert = false
+    @State private var failureMessage = ""
+    @State private var didFailMigration = false
     @State private var searcher = MigrationSearcher()
     @State private var migratedManga: [MangaIdentifier: AidokuRunner.Manga?] = [:]
     @State private var newChapters: [MangaIdentifier: [AidokuRunner.Chapter]] = [:]
@@ -83,7 +86,7 @@ struct MigrateResultsView: View {
                 }
             }
         }
-        .interactiveDismissDisabled(forceMigrate)
+        .interactiveDismissDisabled(forceMigrate && !didFailMigration)
         .alert(
             {
                 let itemCount = migratedManga.filter({ item in
@@ -104,6 +107,14 @@ struct MigrateResultsView: View {
             }
         } message: {
             Text(NSLocalizedString("MIGRATE_CONFIRM_TEXT"))
+        }
+        .alert(NSLocalizedString("MIGRATION_FAILED"), isPresented: $showingFailureAlert) {
+            Button(NSLocalizedString("OK"), role: .cancel) {}
+            Button(NSLocalizedString("CLOSE")) {
+                path.dismiss()
+            }
+        } message: {
+            Text(failureMessage)
         }
         .task {
             // pushing another screen cancels this, and it runs again on return, so resume unfinished matching
@@ -227,24 +238,26 @@ extension MigrateResultsView {
 
     func startMigration(copy: Bool, forceRemoveFromLibrary: Bool = false) {
         guard let appDelegate = UIApplication.shared.appDelegate else { return }
+        let series = selectedSeries
+        let targets = migratedManga
+        let progressReporter = MigrationProgressReporter()
         appDelegate.showLoadingIndicator(style: .progress) {
             Task {
                 UIApplication.shared.isIdleTimerDisabled = true
 
-                await MangaManager.shared.migrate(
+                let failedKeys = await MangaManager.shared.migrate(
                     copy: copy,
                     forceRemoveFromLibrary: forceRemoveFromLibrary,
-                    fromSeries: selectedSeries,
-                    toSeries: migratedManga,
+                    fromSeries: series,
+                    toSeries: targets,
                     withChapters: newChapters,
                     progressReport: { progress in
                         Task { @MainActor in
-                            if let appDelegate = UIApplication.shared.appDelegate {
-                                appDelegate.indicatorProgress = progress
-                            }
+                            progressReporter.report(progress)
                         }
                     }
                 )
+                progressReporter.finish()
 
                 NotificationCenter.default.post(name: .updateLibrary, object: nil)
                 NotificationCenter.default.post(name: .updateHistory, object: nil)
@@ -253,11 +266,30 @@ extension MigrateResultsView {
 
                 await appDelegate.hideLoadingIndicator()
 
-                path.dismiss()
+                if failedKeys.isEmpty {
+                    path.dismiss()
+                } else {
+                    handleFailures(Set(failedKeys), series: series, targets: targets)
+                }
             }
         }
     }
 
+    func handleFailures(
+        _ failedKeys: Set<MangaIdentifier>,
+        series: [AidokuRunner.Manga],
+        targets: [MangaIdentifier: AidokuRunner.Manga?]
+    ) {
+        // drop migrated series, so that retrying doesn't migrate them again
+        for manga in series where !failedKeys.contains(manga.identifier) {
+            if case .some(.some) = targets[manga.identifier] {
+                remove(manga: manga)
+            }
+        }
+        failureMessage = MigrationFailure.message(for: series.filter { failedKeys.contains($0.identifier) })
+        didFailMigration = true
+        showingFailureAlert = true
+    }
 }
 
 extension MigrateResultsView {

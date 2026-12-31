@@ -38,6 +38,8 @@ struct MigrateSingleSearchView: View {
     @State private var targetSeries: AidokuRunner.Manga?
     @State private var isMigrating = false
     @State private var showMigrateAlert = false
+    @State private var showingFailureAlert = false
+    @State private var failureMessage = ""
 
     @EnvironmentObject private var path: NavigationCoordinator
 
@@ -143,6 +145,14 @@ struct MigrateSingleSearchView: View {
                 path.push(MangaViewController(manga: targetSeries, parent: path.rootViewController))
             }
         }
+        .alert(NSLocalizedString("MIGRATION_FAILED"), isPresented: $showingFailureAlert) {
+            Button(NSLocalizedString("OK"), role: .cancel) {}
+            Button(NSLocalizedString("CLOSE")) {
+                path.dismiss()
+            }
+        } message: {
+            Text(failureMessage)
+        }
         .task(id: searchRequest) {
             // pushing another screen cancels this, and it runs again on return, so resume unfinished searches
             await search()
@@ -161,7 +171,7 @@ extension MigrateSingleSearchView {
         isMigrating = true
         appDelegate.showLoadingIndicator {
             Task {
-                await MangaManager.shared.migrate(
+                let failedKeys = await MangaManager.shared.migrate(
                     copy: copy,
                     forceRemoveFromLibrary: forceRemoveFromLibrary,
                     fromSeries: [selectedSeries],
@@ -173,7 +183,13 @@ extension MigrateSingleSearchView {
 
                 await appDelegate.hideLoadingIndicator()
 
-                path.dismiss()
+                if failedKeys.isEmpty {
+                    path.dismiss()
+                } else {
+                    isMigrating = false
+                    failureMessage = MigrationFailure.message(for: [selectedSeries])
+                    showingFailureAlert = true
+                }
             }
         }
     }

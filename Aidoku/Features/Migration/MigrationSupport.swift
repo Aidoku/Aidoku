@@ -6,6 +6,7 @@
 //
 
 import AidokuRunner
+import UIKit
 
 /// Sources freeze if we run too many requests concurrently, so searches share a limit.
 ///
@@ -41,5 +42,35 @@ actor MigrationSearcher {
         } else {
             waiters.removeFirst().resume()
         }
+    }
+}
+
+/// Progress is reported from separate tasks, so updates can arrive late or out of order.
+@MainActor
+final class MigrationProgressReporter {
+    private var progress: Float = 0
+    private var isFinished = false
+
+    func report(_ newProgress: Float) {
+        guard !isFinished, newProgress > progress else { return }
+        progress = newProgress
+        UIApplication.shared.appDelegate?.indicatorProgress = newProgress
+    }
+
+    func finish() {
+        isFinished = true
+    }
+}
+
+enum MigrationFailure {
+    static func message(for series: [AidokuRunner.Manga]) -> String {
+        let maxTitles = 5
+        var lines = series.prefix(maxTitles).map(\.title)
+        if series.count > maxTitles {
+            lines.append("…")
+        }
+        return String(format: NSLocalizedString("MIGRATION_FAILED_%i_TEXT"), series.count)
+            + "\n\n"
+            + lines.joined(separator: "\n")
     }
 }
