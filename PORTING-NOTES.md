@@ -206,6 +206,7 @@ iOS must not regress, all macOS changes additive/gated).
 APP=dd-mac/Build/Products/Debug/Aidoku.app/Contents/MacOS/Aidoku
 $APP -snapshotDir /tmp/snap [-snapshotSection library|browse|search]  # main window: landscape, portrait, narrow
 $APP -snapshotDir /tmp/snap -snapshotReader                         # reader with generated pages: paged + strip at 3 sizes
+$APP -snapshotDir /tmp/snap -snapshotManga                          # manga detail + chapter list (canned series) at 3 sizes
 ```
 - Renders with `cacheDisplay`, so no Screen Recording permission is needed. Each shot logs the requested and actual size,
   then the app quits.
@@ -214,6 +215,24 @@ $APP -snapshotDir /tmp/snap -snapshotReader                         # reader wit
   touches the library or history. It also checks that `openReader` opens a separate window and that closing it frees the
   session.
 - Materials and glass don't render through `cacheDisplay`, so controls on top of content keep a solid scrim.
+
+### Layout pass (macOS window shapes)
+Every screen below was checked with the harness at landscape (1280×800), portrait (520×900) and narrow (480×640, or
+380×640 for the reader):
+
+| Screen | How it adapts |
+|---|---|
+| Root | The sidebar collapses below 720pt and returns when widened. |
+| Library | Grid columns follow the window width. |
+| Browse, Search | Empty states and the filter bar fit every width. |
+| Manga detail | The title wraps, tags scroll, and chapter titles truncate. |
+| Reader | Paged mode switches between single page and spread based on window shape. Strip width follows the window. |
+
+- No fixed content widths remain in macOS code.
+- Sheet minimums are capped under the 480pt main-window minimum, so sheets never spill past a narrow window. Larger
+  sizes stay as ideal sizes.
+- Fix: chapter rows (and other shared `Button` rows) use `.buttonStyle(.plain)` on macOS. The default bordered bezel
+  made each row a grey card.
 
 ## Known gaps / TODO(macOS-port) (grep the tag)
 - History and Settings sections are still placeholders.

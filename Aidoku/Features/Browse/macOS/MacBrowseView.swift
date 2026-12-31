@@ -174,7 +174,7 @@ struct MacBrowseView: View {
         .sheet(isPresented: $showAddSource) {
             AddSourceView(externalSources: store.externalSources)
                 .environmentObject(path)
-                .frame(minWidth: 520, idealWidth: 620, minHeight: 520, idealHeight: 720)
+                .frame(minWidth: 420, idealWidth: 620, minHeight: 420, idealHeight: 720)
         }
         .confirmationDialog(
             NSLocalizedString(pendingUninstall?.sourceId == LocalSourceRunner.sourceKey ? "REMOVE_LOCAL_SOURCE" : "UNINSTALL"),

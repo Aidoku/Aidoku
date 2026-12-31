@@ -68,7 +68,7 @@ extension View {
     ) -> some View {
         sheet(isPresented: isPresented, onDismiss: onDismiss) {
             content()
-                .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
+                .frame(minWidth: 440, idealWidth: 900, minHeight: 420, idealHeight: 700)
         }
     }
 
@@ -79,7 +79,7 @@ extension View {
     ) -> some View {
         sheet(item: item, onDismiss: onDismiss) { item in
             content(item)
-                .frame(minWidth: 640, idealWidth: 900, minHeight: 480, idealHeight: 700)
+                .frame(minWidth: 440, idealWidth: 900, minHeight: 420, idealHeight: 700)
         }
     }
 }

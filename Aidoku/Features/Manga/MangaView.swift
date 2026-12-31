@@ -928,6 +928,10 @@ private struct ChapterCellView<T: View>: View, Equatable {
                 view
             }
             .tint(.primary)
+#if os(macOS)
+            // macOS buttons default to a bordered bezel; rows should look like list rows
+            .buttonStyle(.plain)
+#endif
             .contextMenu {
                 if !locked {
                     contextMenu?()

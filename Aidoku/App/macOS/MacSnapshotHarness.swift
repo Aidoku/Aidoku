@@ -5,6 +5,7 @@
 //  DEBUG-only layout check. Launch with:
 //    Aidoku.app/Contents/MacOS/Aidoku -snapshotDir /path/to/out [-snapshotSection library]
 //    Aidoku.app/Contents/MacOS/Aidoku -snapshotDir /path/to/out -snapshotReader
+//    Aidoku.app/Contents/MacOS/Aidoku -snapshotDir /path/to/out -snapshotManga
 //  The app resizes its own window to landscape-like and portrait-like sizes,
 //  renders each to PNG (no Screen Recording permission needed), then quits.
 //  -snapshotReader renders the reader with generated pages (no source, no history
@@ -47,6 +48,8 @@ enum MacSnapshotHarness {
             try? await Task.sleep(for: .seconds(2))
             if readerRequested {
                 await snapshotReader(appDelegate: appDelegate, directory: directory)
+            } else if ProcessInfo.processInfo.arguments.contains("-snapshotManga") {
+                await snapshotManga(appDelegate: appDelegate, directory: directory)
             } else {
                 await render(
                     MacRootView(initialSection: requestedSection.flatMap(MacSection.init(rawValue:)))
@@ -122,6 +125,43 @@ enum MacSnapshotHarness {
         opened.forEach { $0.performClose(nil) }
         try? await Task.sleep(for: .seconds(1))
         print("snapshot: reader sessions after close: \(appDelegate.readerSessions.count)")
+    }
+
+    /// Manga detail with a canned series (no source, so nothing is fetched).
+    private static func snapshotManga(appDelegate: AppDelegate, directory: URL) async {
+        var chapters: [AidokuRunner.Chapter] = []
+        for number in stride(from: 12, through: 1, by: -1) {
+            let title: String? = number % 3 == 0 ? "A Longer Chapter Title That Needs Truncating In Narrow Windows" : nil
+            let uploaded = Date(timeIntervalSince1970: 1_760_000_000 + Double(number) * 86_400)
+            chapters.append(AidokuRunner.Chapter(
+                key: "snapshot-\(number)",
+                title: title,
+                chapterNumber: Float(number),
+                volumeNumber: Float((number - 1) / 4 + 1),
+                dateUploaded: uploaded,
+                scanlators: ["Snapshot Scans"]
+            ))
+        }
+        let manga = AidokuRunner.Manga(
+            sourceKey: "snapshot",
+            key: "snapshot",
+            title: "Snapshot Series With A Fairly Long Title",
+            authors: ["Author Name"],
+            description: String(repeating: "A description long enough to wrap over several lines and exercise the expandable text view. ", count: 4),
+            tags: ["Action", "Adventure", "Comedy", "Drama", "Fantasy", "Slice of Life"],
+            status: .ongoing,
+            chapters: chapters
+        )
+        let coordinator = NavigationCoordinator(rootViewController: nil)
+        await render(
+            CoordinatedNavigationStack(coordinator: coordinator) {
+                MangaView(source: nil, manga: manga, path: coordinator)
+            }
+            .environmentObject(appDelegate)
+            .tint(.pink),
+            shots: sizes.map { ("manga-\($0.name)", $0.size, nil) },
+            directory: directory
+        )
     }
 
     /// Sends a key down to the key window (drives the reader's onKeyPress handler).

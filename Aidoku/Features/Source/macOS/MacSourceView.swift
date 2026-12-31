@@ -98,13 +98,13 @@ struct MacSourceView: View {
                 search: $searchText,
                 enabledFilters: $enabledFilters
             )
-            .frame(minWidth: 420, idealWidth: 520, minHeight: 480, idealHeight: 640)
+            .frame(minWidth: 380, idealWidth: 520, minHeight: 420, idealHeight: 640)
         }
         .sheet(isPresented: $showSettings) {
             CoordinatedNavigationStack(coordinator: settingsCoordinator) {
                 SourceSettingsView(source: source)
             }
-            .frame(minWidth: 460, idealWidth: 560, minHeight: 480, idealHeight: 680)
+            .frame(minWidth: 400, idealWidth: 560, minHeight: 420, idealHeight: 680)
         }
         .alert(NSLocalizedString("INVALID_URL"), isPresented: $showInvalidURL) {
             Button(NSLocalizedString("OK"), role: .cancel) {}
