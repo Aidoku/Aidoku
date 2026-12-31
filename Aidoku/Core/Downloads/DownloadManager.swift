@@ -577,8 +577,8 @@ extension DownloadManager {
         // check for ComicInfo.xml in any subdirectory
         for subdirectory in directory.contents where subdirectory.isDirectory || subdirectory.pathExtension == "cbz" {
             do {
-                if directory.pathExtension == "cbz" {
-                    if let comicInfo = ComicInfo.load(from: directory) {
+                if subdirectory.pathExtension == "cbz" {
+                    if let comicInfo = ComicInfo.load(from: subdirectory) {
                         return comicInfo
                     }
                 } else {
