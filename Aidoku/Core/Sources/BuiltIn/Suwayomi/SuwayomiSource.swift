@@ -163,7 +163,7 @@ actor SuwayomiSourceRunner: Runner {
         struct Payload: Encodable {
             let variables: Variables
             let query = """
-                query GetMangaUpdate($mangaId: Int!) {
+                query GetMangaUpdate($mangaId: Int!, $needsChapters: Boolean!) {
                   manga(id: $mangaId) {
                     artist
                     author
@@ -175,17 +175,17 @@ actor SuwayomiSourceRunner: Runner {
                     url
                     genre
                     realUrl
-                  }
-                  chapters(condition: {mangaId: $mangaId}, orderBy: SOURCE_ORDER, orderByType: DESC) {
-                    nodes {
-                      id
-                      url
-                      chapterNumber
-                      name
-                      uploadDate
-                      scanlator
-                      sourceOrder
-                      mangaId
+                    chapterList: chapters @include(if: $needsChapters) {
+                      nodes {
+                        id
+                        url
+                        chapterNumber
+                        name
+                        uploadDate
+                        scanlator
+                        sourceOrder
+                        mangaId
+                      }
                     }
                   }
                 }
@@ -193,12 +193,13 @@ actor SuwayomiSourceRunner: Runner {
 
             struct Variables: Encodable {
                 let mangaId: Int
+                let needsChapters: Bool
             }
         }
 
         let baseUrl = try helper.getConfiguredServer()
         let response: SuwayomiMangaUpdateResponse = try await helper.request(
-            body: Payload(variables: .init(mangaId: mangaId))
+            body: Payload(variables: .init(mangaId: mangaId, needsChapters: needsChapters))
         )
 
         var manga = manga
@@ -206,7 +207,7 @@ actor SuwayomiSourceRunner: Runner {
             manga = manga.copy(from: updatedManga)
         }
         if needsChapters {
-            manga.chapters = response.data.chapters.nodes.map {
+            manga.chapters = response.data.chapters.map {
                 $0.intoChapter(baseUrl: baseUrl)
             }
         }
