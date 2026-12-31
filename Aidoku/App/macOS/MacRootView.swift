@@ -43,6 +43,7 @@ enum MacSection: String, CaseIterable, Identifiable {
 
 struct MacRootView: View {
     @EnvironmentObject private var appDelegate: AppDelegate
+    @Environment(\.openWindow) private var openWindow
 
     @SceneStorage("Mac.selectedSection") private var storedSection: MacSection = .library
     @State private var selection: MacSection? = .library
@@ -79,19 +80,11 @@ struct MacRootView: View {
                 columnVisibility = isCompact ? .detailOnly : .automatic
             }
         }
-        .overlay {
-            if let session = appDelegate.readerSession {
-                MacReaderView(
-                    source: session.source,
-                    manga: session.manga,
-                    chapter: session.chapter,
-                    startPage: session.startPage
-                )
-                .id(session.id)
-                .transition(.opacity)
-            }
+        .onChange(of: appDelegate.pendingReaderWindow) { _, id in
+            guard let id else { return }
+            openWindow(id: MacReaderWindow.sceneID, value: id)
+            appDelegate.pendingReaderWindow = nil
         }
-        .animation(.easeInOut(duration: 0.2), value: appDelegate.readerSession?.id)
         .overlay {
             if appDelegate.isLoadingIndicatorShown {
                 loadingOverlay

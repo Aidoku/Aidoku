@@ -82,21 +82,106 @@ iOS must not regress, all macOS changes additive/gated).
    - `MacRootView.swift`: a `NavigationSplitView` sidebar (Library/Browse/History/Search/Settings) with a placeholder detail
      view and a loading overlay. The sidebar collapses on its own in narrow windows.
 
+## Stage 2: usable app (IN PROGRESS)
+
+### App shell (`Aidoku/App/macOS/`)
+- `MacRootView`: `NavigationSplitView` with a sidebar (Library, Browse, History, Search, Settings, Cmd-1…5). Each section has
+  its own `NavigationCoordinator`/stack, so switching sections keeps each one's navigation path.
+- **Narrow windows:** below 720pt of width the sidebar collapses to `.detailOnly`, and it comes back when the window is
+  widened. The toolbar toggle still overrides it. Sidebar width is flexible (150–260), and nothing uses fixed content sizes.
+  The main window's minimum is 480×480.
+- `MacAppDelegate`:
+  - Registers the same `UserDefaults` defaults as iOS (the table is copied, with a "keep in sync" comment).
+  - Sets up Nuke the same way as iOS, including the `ImagePipeline.Delegate` that skips decoding for page-processor
+    requests.
+  - Runs `handleChaptersToBeDeleted`, `SourceManager.start()`, and `scheduleLibraryRefresh()`.
+  - Handles deep links by pushing `MangaView` into the active section.
+- **Launch deadlock fix:** `AppDelegate.init()` touches `CoreDataManager.shared`. SwiftUI `.task`s can run before
+  `applicationDidFinishLaunching`. Without this, SourceManager's background load and the main thread deadlocked inside
+  `CoreDataManager`'s `dispatch_once`.
+- `NavigationCoordinator` (macOS branch): a `NavigationStack` path of type-erased destinations, plus a sheet.
+  `push(view)` and `present(view)` keep the iOS API, so shared SwiftUI screens push and present unchanged.
+  `present(NSViewController)` special-cases the `UIAlertController` shim (shown as an NSAlert) and `SFSafariViewController`
+  (opens the default browser).
+
+### Library (`Features/Library/macOS/MacLibraryView.swift`)
+- SwiftUI view on top of the shared `LibraryViewModel` (unchanged). `MacLibraryStore` mirrors `LibraryViewController`'s
+  notification observers.
+- Features:
+  - Adaptive grid (130–210pt cells, so column count follows window width) or a list.
+  - Category picker, sort and filters, and search.
+  - Unread and download badges.
+  - Context menu: details, continue reading, categories, remove.
+  - Refresh (Cmd-R) with progress.
+- Selecting an item respects the "open reader directly" setting. Continue Reading uses `MangaManager.getNextChapter`.
+
+### Manga detail + chapter list (shared `Features/Manga/*`, un-excluded)
+- `MangaView`, the details header, cover page, and chapter cells compile for macOS with small gates:
+  - Covers page with a paging `ScrollView` in place of `TabView(.page)`.
+  - Image picking uses `.fileImporter`, and saving uses `NSSavePanel`.
+  - Category editing uses `MacCategorySelectView`.
+  - Sharing uses `NSSharingServicePicker` via `PlatformShare`.
+  - Refresh is a `RefreshController` action.
+- Author and tag lists use `MacMangaListView`/`MacMangaGrid`, a paged adaptive grid that Browse will reuse.
+- Chapter taps open the reader (see below) in place of iOS's `fullScreenCover`.
+- Still TODO: trackers (TrackerListView and related views are UIKit) and the migrate flow.
+
+### Reader (`Features/Reader/macOS/`): iOS Texture reader untouched
+- `MacReaderModel`:
+  - Loads pages through the shared `ReaderPagedViewModel` (source page list or downloaded pages, with next-chapter
+    preloading).
+  - Resolves the reading mode exactly as `ReaderViewController.setReadingMode` does (per-series key, then global default,
+    then `manga.viewer`, then the stored source mode, then rtl).
+  - Ports the iOS next/previous chapter logic, including duplicate and scanlator matching.
+  - Writes history and progress the same way: `setProgress`, `addHistory` on the last page, reading sessions, incognito,
+    and delete-after-reading with the same persisted `Data.chaptersToBeDeleted` key.
+- `MacPageLoader`: a port of `ReaderPageView.setPage` without UIKit.
+  - Handles embedded images, archive entries (via `ReaderTemporaryPageStore`), URLs, base64, and text pages.
+  - URL pages use the source's modified request plus the same processors: page interceptor (with
+    `processWithoutImage` fallback), crop borders, downsample/upscale.
+  - Keeps an in-memory cache bounded around the current page, and prefetches `Reader.pagesToPreload` pages.
+- `MacReaderView`:
+  - **Paged** (rtl/ltr/vertical): single page, or a two-page spread when the window is landscape-shaped
+    (`Reader.pagedPageLayout` = auto, width > 1.1 × height) or set to double. The first page stays alone, and wide or text
+    pages are never paired. RTL spreads and the slider run right to left. Clicking the left or right third of the page
+    turns it; the middle toggles controls. Pinch zoom, and double-click zoom.
+  - **Strip** (webtoon/continuous): a lazy vertical scroll fitted to width. Honours `Reader.pillarbox`. The mac-only
+    toggle "Limit Strip Width" (on by default) caps the column at 0.8 × window height, so wide windows don't produce
+    unreadably tall pages.
+  - Both modes have chapter transition pages, a page slider, a chapter-list popover, a reading-mode and page-layout menu,
+    and background colour from `Reader.backgroundColor`.
+  - **Keys:** arrows, Space/Shift-Space, PageUp/Down, Home/End, `[` and `]` for chapters, Tab for controls, F for full
+    screen, Esc to leave full screen or close.
+- **Windows:** the reader opens in its own window (`WindowGroup(id: "reader", for: UUID.self)`), like Books. There is one
+  window per series; reopening a series reuses its window. Windows aren't restored at relaunch.
+  `AppDelegate.openReader(...)` keeps the iOS call shape. `MacRootView` turns it into `openWindow`.
+- **Immersive mode:** the native `NSWindow` full-screen toggle (toolbar button or F). The window toolbar hides with the
+  controls when windowed, and auto-hides in full screen.
+- Not ported yet: text-novel pagination and themes, live text and dictionary lookup, auto-scroll, page description
+  button, tap-zone presets, the reader settings sheet (the iOS `ReaderSettingsView` is UIKit-bound; reader `UserDefaults`
+  keys are shared, so values set elsewhere apply), and trackpad swipe paging.
+
+### Snapshot harness (DEBUG only: `App/macOS/MacSnapshotHarness.swift`)
+```sh
+APP=dd-mac/Build/Products/Debug/Aidoku.app/Contents/MacOS/Aidoku
+$APP -snapshotDir /tmp/snap [-snapshotSection library|browse|...]  # main window: landscape, portrait, narrow
+$APP -snapshotDir /tmp/snap -snapshotReader                         # reader with generated pages: paged + strip at 3 sizes
+```
+- Renders with `cacheDisplay`, so no Screen Recording permission is needed. Each shot logs the requested and actual size,
+  then the app quits.
+- It renders into its own `NSPanel`, because tiling window managers (e.g. AeroSpace) pin normal windows to tile sizes.
+- Reader mode uses DEBUG hooks on `MacReaderModel`: canned pages, a fixed mode, and history writes disabled. It never
+  touches the library or history. It also checks that `openReader` opens a separate window and that closing it frees the
+  session.
+- Materials and glass don't render through `cacheDisplay`, so controls on top of content keep a solid scrim.
+
 ## Known gaps / TODO(macOS-port) (grep the tag)
-- **All feature screens are placeholders on macOS.** Next stage: port Library, Browse, Manga detail, and Reader to SwiftUI
-  views that compile on both platforms, shrinking `macos-excluded.txt`.
-- The macOS `AppDelegate` doesn't yet copy the iOS `UserDefaults.register(defaults:)` table (Reader.* defaults),
-  `performMigration`, `handleChaptersToBeDeleted`, the Reachability Wi-Fi-only download observer, notifications delegate,
-  `scheduleLibraryRefresh`/`scheduleAutoBackup`, or deep-link (`aidoku://`) handling. The fix is to extract these from the iOS
-  AppDelegate into a shared, platform-neutral launch helper (iOS behavior unchanged).
-- Background refresh / auto-backup / background downloads: BGTaskScheduler is unavailable on macOS.
-  Use `NSBackgroundActivityScheduler`.
-- `ImagePipeline.Delegate` (`imageDecoder(for:)`, which skips decoding for page-processor requests) is not set on macOS yet.
-  It matters once the reader is ported.
-- Texture- and Gifu-based views (animated GIF covers, list/grid nodes) need SwiftUI/Nuke replacements.
+- Browse/Source + Search, History, and Settings are still placeholders (Stage 2 step 4 comes next).
+- Not yet copied from the iOS `AppDelegate`: `performMigration`, the Reachability Wi-Fi-only download observer, the
+  notifications delegate, and `scheduleAutoBackup`. Background tasks: BGTaskScheduler is unavailable; use
+  `NSBackgroundActivityScheduler`.
+- Texture and Gifu views elsewhere (animated GIF covers, list/grid nodes) need SwiftUI/Nuke replacements.
 - Year-in-Review share images, Anki vocab details, and the source id-migration flow are stubbed on macOS.
-- Orientation: `InterfaceOrientationCoordinator` and the reader orientation lock live in excluded files. On macOS they should
-  become window-size-driven layouts plus an NSWindow fullscreen toggle for immersive reading.
 - `NSColor` grays are approximations (alpha-blended `systemGray`).
 
 ## Commands

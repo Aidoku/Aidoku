@@ -120,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         }
 
         DataLoader.sharedUrlCache.diskCapacity = 0
-        ImagePipeline.shared = ImagePipeline {
+        ImagePipeline.shared = ImagePipeline(delegate: self) {
             let dataLoader: DataLoader = {
                 let config = URLSessionConfiguration.default
                 config.urlCache = nil
@@ -198,6 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     // MARK: Reader
 
     struct ReaderSession: Identifiable {
+        /// New per open, so reopening a series' window rebuilds its reader.
         let id = UUID()
         let source: AidokuRunner.Source?
         let manga: AidokuRunner.Manga
@@ -205,20 +206,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         var startPage: Int?
     }
 
-    /// The reader currently covering the main window (rendered by MacRootView).
-    @Published var readerSession: ReaderSession?
+    /// Open reader windows, keyed by the value their window was opened with.
+    @Published private(set) var readerSessions: [UUID: ReaderSession] = [:]
+    /// Set to ask MacRootView to open a reader window (only views can call openWindow).
+    @Published var pendingReaderWindow: UUID?
 
+    /// Opens the reader in its own window, like Books does. A series that already has a
+    /// reader window reuses it: openWindow with an existing value focuses that window.
     func openReader(
         source: AidokuRunner.Source?,
         manga: AidokuRunner.Manga,
         chapter: AidokuRunner.Chapter,
         startPage: Int? = nil
     ) {
-        readerSession = ReaderSession(source: source, manga: manga, chapter: chapter, startPage: startPage)
+        let windowID = readerSessions.first { $0.value.manga.identifier == manga.identifier }?.key ?? UUID()
+        readerSessions[windowID] = ReaderSession(source: source, manga: manga, chapter: chapter, startPage: startPage)
+        pendingReaderWindow = windowID
     }
 
+    func closeReader(id: UUID) {
+        readerSessions[id] = nil
+    }
+
+    /// Closes the frontmost window (the reader, when called from it).
     func closeReader() {
-        readerSession = nil
+        NSApp.keyWindow?.performClose(nil)
     }
 
     // MARK: Navigation routing (set by MacRootView)
@@ -377,6 +389,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             alert.beginSheetModal(for: window, completionHandler: handle)
         } else {
             handle(alert.runModal())
+        }
+    }
+}
+extension AppDelegate: ImagePipeline.Delegate {
+    // same as iOS: page-processor requests receive raw data, which may not decode as an image
+    nonisolated func imageDecoder(for context: ImageDecodingContext, pipeline: ImagePipeline) -> (any ImageDecoding)? {
+        if context.request.userInfo[.processesKey] as? Bool == true {
+            ImageDecoders.Empty.init()
+        } else {
+            pipeline.configuration.makeImageDecoder(context)
         }
     }
 }

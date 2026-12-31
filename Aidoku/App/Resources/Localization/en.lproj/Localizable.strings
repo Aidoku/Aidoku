@@ -920,3 +920,7 @@
 "REFRESH_LIBRARY" = "Refresh Library";
 "CLOSE" = "Close";
 "MAC_NOT_YET_AVAILABLE" = "Not yet available on macOS.";
+"MAC_READER_LOAD_FAILED" = "The pages for this chapter couldn't be loaded.";
+"MAC_READER_LIMIT_WIDTH" = "Limit Strip Width";
+"MAC_ENTER_FULL_SCREEN" = "Enter Full Screen";
+"MAC_EXIT_FULL_SCREEN" = "Exit Full Screen";
