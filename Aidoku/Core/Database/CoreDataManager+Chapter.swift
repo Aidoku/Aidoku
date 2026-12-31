@@ -117,28 +117,38 @@ extension CoreDataManager {
     ) -> [ChapterObject] {
         guard let manga = getManga(mangaId: mangaId, context: context) else { return [] }
 
-        var newChapters = Array(chapters.enumerated())
+        // chapters not yet matched to a stored object (first occurrence of each id)
+        var pendingChapters: [String: (offset: Int, chapter: AidokuRunner.Chapter)] = [:]
+        pendingChapters.reserveCapacity(chapters.count)
+        for (offset, chapter) in chapters.enumerated() where pendingChapters[chapter.id] == nil {
+            pendingChapters[chapter.id] = (offset, chapter)
+        }
 
         // update existing chapter objects
         let chapterObjects = getChapters(mangaId: mangaId, context: context)
         var chapterIds: Set<String> = Set()
         for object in chapterObjects {
-            if let newChapter = newChapters.first(where: { $0.element.id == object.id }) {
+            if let newChapter = pendingChapters[object.id] {
                 let (inserted, _) = chapterIds.insert(object.id)
                 if !inserted {
                     context.delete(object) // remove duplicates
                 }
-                let becameUnlocked = object.locked && !newChapter.element.locked
+                let becameUnlocked = object.locked && !newChapter.chapter.locked
                 if becameUnlocked {
                     context.delete(object) // treat unlocked chapters as new ones
                 } else {
-                    object.load(
-                        from: newChapter.element,
-                        mangaId: mangaId,
-                        sourceOrder: newChapter.offset
-                    )
-                    object.manga = manga
-                    newChapters.removeAll { $0.element.id == object.id }
+                    // skip unchanged chapters so they aren't saved again
+                    if object.needsLoad(from: newChapter.chapter, mangaId: mangaId, sourceOrder: newChapter.offset) {
+                        object.load(
+                            from: newChapter.chapter,
+                            mangaId: mangaId,
+                            sourceOrder: newChapter.offset
+                        )
+                    }
+                    if object.manga != manga {
+                        object.manga = manga
+                    }
+                    pendingChapters[object.id] = nil
                 }
             } else {
                 context.delete(object)
@@ -147,14 +157,7 @@ extension CoreDataManager {
 
         // create new chapter objects
         var newChaptersCreated = [ChapterObject]()
-        for (offset, chapter) in newChapters where !hasChapter(
-            chapterId: .init(
-                sourceKey: mangaId.sourceKey,
-                mangaKey: mangaId.mangaKey,
-                chapterKey: chapter.id
-            ),
-            context: context
-        ) {
+        for (offset, chapter) in chapters.enumerated() where pendingChapters[chapter.id]?.offset == offset {
             if let chapterObject = createChapter(
                 chapter,
                 mangaId: mangaId,
