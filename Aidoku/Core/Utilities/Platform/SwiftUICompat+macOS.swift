@@ -100,4 +100,23 @@ extension View {
         self
     }
 }
+// MARK: - Keyboard traits (iOS-only; no meaning for a Mac keyboard)
+
+/// Stand-in for SwiftUI's iOS-only `TextInputAutocapitalization`.
+struct TextInputAutocapitalization: Sendable {
+    static let never = Self()
+    static let words = Self()
+    static let sentences = Self()
+    static let characters = Self()
+}
+
+extension View {
+    func keyboardType(_ type: UIKeyboardType) -> some View {
+        self
+    }
+
+    func textInputAutocapitalization(_ autocapitalization: TextInputAutocapitalization?) -> some View {
+        self
+    }
+}
 #endif

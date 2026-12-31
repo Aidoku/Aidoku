@@ -131,6 +131,9 @@ struct AddSourceView: View {
                 }
             }
             .contentMarginsPlease(.top, 4)
+#if os(macOS)
+            .searchable(text: $searchText, isPresented: $searching)
+#else
             .customSearchable(
                 text: $searchText,
                 enabled: $searching,
@@ -144,9 +147,31 @@ struct AddSourceView: View {
                     }
                 }
             )
+#endif
             .environment(\.autocorrectionDisabled, true)
             .animation(.default, value: searchText)
             .animation(.default, value: searching)
+#if os(macOS)
+            .fileImporter(
+                isPresented: $importing,
+                allowedContentTypes: [
+                    UTType(exportedAs: "app.aidoku.Aidoku.aix", conformingTo: .zip),
+                    .init(filenameExtension: "aix")!
+                ]
+            ) { result in
+                guard case .success(let url) = result else { return }
+                Task {
+                    let accessing = url.startAccessingSecurityScopedResource()
+                    defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+                    let result = await SourceManager.shared.importSource(from: url)
+                    if result == nil {
+                        showImportFailAlert = true
+                    } else {
+                        dismiss()
+                    }
+                }
+            }
+#else
             .sheet(isPresented: $importing) {
                 DocumentPickerView(
                     allowedContentTypes: [
@@ -169,6 +194,7 @@ struct AddSourceView: View {
                 )
                 .ignoresSafeArea()
             }
+#endif
             .alert(NSLocalizedString("IMPORT_FAIL"), isPresented: $showImportFailAlert) {
                 Button(NSLocalizedString("OK"), role: .cancel) {}
             } message: {

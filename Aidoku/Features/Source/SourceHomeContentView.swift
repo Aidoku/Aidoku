@@ -51,6 +51,20 @@ struct SourceHomeContentView: View {
         return listings[safe: listingIndex]
     }
 
+#if os(macOS)
+    /// macOS: pushes go through the enclosing section's navigation stack.
+    init(
+        source: AidokuRunner.Source,
+        path: NavigationCoordinator,
+        listings: Binding<[AidokuRunner.Listing]>,
+        headerListingSelection: Binding<Int>
+    ) {
+        self.source = source
+        self._listings = listings
+        self._headerListingSelection = headerListingSelection
+        self._path = StateObject(wrappedValue: path)
+    }
+#else
     init(
         source: AidokuRunner.Source,
         holdingViewController: UIViewController,
@@ -62,6 +76,7 @@ struct SourceHomeContentView: View {
         self._headerListingSelection = headerListingSelection
         self._path = StateObject(wrappedValue: NavigationCoordinator(rootViewController: holdingViewController))
     }
+#endif
 
     var body: some View {
         GeometryReader { geometry in

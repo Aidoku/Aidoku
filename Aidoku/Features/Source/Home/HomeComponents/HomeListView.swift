@@ -83,6 +83,17 @@ struct HomeListView: View {
             } else {
                 Group {
                     if let pageSize {
+#if os(macOS)
+                        MacPagedColumnsView(
+                            items: entries.indices.map { offset in
+                                AnyView(view(
+                                            for: entries[offset],
+                                            position: offset
+                                        ).ignoresSafeArea())
+                            },
+                            itemsPerPage: pageSize
+                        )
+#else
                         let (getSection, height) = CollectionView.mangaListLayout(
                             itemsPerPage: pageSize,
                             totalItems: entries.count
@@ -103,6 +114,7 @@ struct HomeListView: View {
                             }
                         )
                         .frame(height: height)
+#endif
                     } else {
                         LazyVStack {
                             ForEach(entries.indices, id: \.self) { offset in

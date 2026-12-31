@@ -42,6 +42,9 @@ struct HomeGridView: View {
     }
 
     private static var isLandscape: Bool {
+#if os(macOS)
+        OldMangaCollectionViewController.isLandscapeWindow
+#else
         let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
         let orientation = if #available(iOS 16.0, *) {
             scene?.effectiveGeometry.interfaceOrientation
@@ -49,6 +52,7 @@ struct HomeGridView: View {
             scene?.interfaceOrientation
         }
         return orientation?.isLandscape ?? false
+#endif
     }
 
     private static func getColumns(itemsPerRow: Int) -> [GridItem] {
@@ -139,8 +143,12 @@ struct HomeGridView: View {
                     Task {
                         if await MangaManager.shouldAskForCategories() {
                             // open category select view
+#if os(macOS)
+                            path.present(MacCategorySelectView(manga: entry))
+#else
                             let viewController = UINavigationController(rootViewController: CategorySelectViewController(manga: entry))
                             path.present(viewController)
+#endif
                         } else {
                             // add to library
                             bookmarkedItems.insert(entry.key)

@@ -94,10 +94,19 @@ struct FilterHeaderView: View {
             }
             .padding(.horizontal)
             .animation(.easeInOut, value: enabledFilters)
+#if os(macOS)
+            // AppKit draws bordered buttons and pop-up menus (with their own chevron) by default;
+            // the filter chips draw their own capsule styling
+            .buttonStyle(.plain)
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+#endif
         }
         .scrollClipDisabledPlease()
         .animation(.default, value: sortedFilters)
-        .padding(.top, -11)
+#if !os(macOS)
+        .padding(.top, -11) // offsets the iOS search bar scope area
+#endif
         .sheet(isPresented: $showingSheet, onDismiss: onFilterSheetDismiss) {
             FilterListSheetView(
                 sourceKey: sourceKey,

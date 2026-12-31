@@ -8,7 +8,13 @@
 import SwiftUI
 import WebKit
 
-struct WebView: UIViewRepresentable {
+#if os(macOS)
+typealias PlatformViewRepresentable = NSViewRepresentable
+#else
+typealias PlatformViewRepresentable = UIViewRepresentable
+#endif
+
+struct WebView: PlatformViewRepresentable {
     let url: URL
     let localStorageKeys: [String]
     let webView: WKWebView
@@ -53,6 +59,20 @@ struct WebView: UIViewRepresentable {
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         coordinator.stopObservingCookies()
     }
+
+#if os(macOS)
+    func makeNSView(context: Context) -> WKWebView {
+        makeUIView(context: context)
+    }
+
+    func updateNSView(_ nsView: WKWebView, context: Context) {
+        updateUIView(nsView, context: context)
+    }
+
+    static func dismantleNSView(_ nsView: WKWebView, coordinator: Coordinator) {
+        dismantleUIView(nsView, coordinator: coordinator)
+    }
+#endif
 
     func makeCoordinator() -> Coordinator {
         .init(parent: self)

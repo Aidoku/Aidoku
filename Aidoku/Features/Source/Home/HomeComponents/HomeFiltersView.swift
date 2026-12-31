@@ -72,10 +72,14 @@ struct HomeFiltersView: View {
                                                 .foregroundStyle(.primary)
                                             }
                                         }
+#if os(macOS)
+                                        path.push(view, title: component.title)
+#else
                                         let hostingController = UIHostingController(rootView: view)
                                         hostingController.title = component.title
                                         hostingController.navigationItem.largeTitleDisplayMode = .never
                                         path.push(hostingController)
+#endif
                                     } label: {
                                         HStack(spacing: 6) {
                                             Image(systemName: "ellipsis.circle")
@@ -97,6 +101,18 @@ struct HomeFiltersView: View {
     }
 
     func openFilteredPage(for item: HomeComponent.Value.FilterItem) {
+#if os(macOS)
+        path.push(MacMangaListView(source: source, title: item.title) { [source] page in
+            let filters: [FilterValue] = if let filters = item.values {
+                filters
+            } else if let filter = source.matchingGenreFilter(for: item.title) {
+                [filter]
+            } else {
+                []
+            }
+            return try await source.getSearchMangaList(query: nil, page: page, filters: filters)
+        })
+#else
         let viewController = MangaListViewController(source: source, title: item.title)
         viewController.getEntries = { page in
             let filters: [FilterValue] = if let filters = item.values {
@@ -113,6 +129,7 @@ struct HomeFiltersView: View {
             )
         }
         path.push(viewController)
+#endif
     }
 }
 

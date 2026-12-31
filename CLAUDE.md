@@ -28,4 +28,4 @@ Goal: make Aidoku a **native macOS app** (macosx SDK, NOT Mac Catalyst, NOT "Des
   macos-excluded.txt + scripts/sync-macos-exclusions.py; macOS shell lives in Aidoku/App/macOS/. Details: PORTING-NOTES.md.
 - 2026-12-31 Stage 2: Library, Manga detail + chapter list, and a native SwiftUI reader (paged + strip, own window,
   NSWindow fullscreen) done; macOS + iOS sim builds green. DEBUG snapshot harness: `-snapshotDir <dir> [-snapshotReader]`.
-  Next: Browse/Source + Search.
+  Browse/Source + Search done too (Stage 2 steps 1-4). Remaining placeholders: History, Settings sections.

@@ -767,6 +767,16 @@ extension SettingView {
 extension SettingView {
     @ContentBuilder
     func linkView(value: LinkSetting) -> some View {
+#if os(macOS)
+        // macOS opens links in the default browser
+        Button(setting.title) {
+            if let url = URL(string: value.url) {
+                NSWorkspace.shared.open(url)
+            }
+        }
+        .lineLimit(1)
+        .disabled(disabled)
+#else
         Button(setting.title) {
             showSafari = true
         }
@@ -776,6 +786,7 @@ extension SettingView {
                 .ignoresSafeArea()
         }
         .disabled(disabled)
+#endif
     }
 }
 

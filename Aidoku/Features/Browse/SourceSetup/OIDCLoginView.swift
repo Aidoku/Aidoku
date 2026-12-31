@@ -23,6 +23,9 @@ struct OIDCLoginView: View {
                 dismiss()
             }
             .ignoresSafeArea()
+#if os(macOS)
+            .frame(minWidth: 480, minHeight: 560)
+#endif
             .navigationTitle(webViewURL?.host ?? "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -36,6 +39,50 @@ struct OIDCLoginView: View {
     }
 }
 
+#if os(macOS)
+/// macOS: the same WKWebView flow, hosted directly as an NSView.
+private struct OIDCLoginControllerView: NSViewRepresentable {
+    let loginURL: URL
+    @Binding var webViewURL: URL?
+    let cookieHandler: ([HTTPCookie]) -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(cookieHandler: cookieHandler, webViewURL: $webViewURL)
+    }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let webView = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        webView.navigationDelegate = context.coordinator
+        webView.load(URLRequest(url: loginURL))
+        return webView
+    }
+
+    func updateNSView(_ webView: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        let cookieHandler: ([HTTPCookie]) -> Void
+        let webViewURL: Binding<URL?>
+
+        init(cookieHandler: @escaping ([HTTPCookie]) -> Void, webViewURL: Binding<URL?>) {
+            self.cookieHandler = cookieHandler
+            self.webViewURL = webViewURL
+        }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+            webViewURL.wrappedValue = webView.url
+        }
+
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+            if let url = navigationAction.request.url, url.scheme == "aidoku" {
+                let cookies = await webView.configuration.websiteDataStore.httpCookieStore.allCookies()
+                cookieHandler(cookies)
+                return .cancel
+            }
+            return .allow
+        }
+    }
+}
+#else
 private struct OIDCLoginControllerView: UIViewControllerRepresentable {
     let loginURL: URL
     @Binding var webViewURL: URL?
@@ -94,3 +141,4 @@ private class OIDCLoginController: UIViewController, WKNavigationDelegate {
         }
     }
 }
+#endif

@@ -88,30 +88,6 @@
 					ios,
 					maccatalyst,
 				);
-				"App/Common/Settings/LoginShimViewController.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/Settings/SettingHeaderView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/Settings/SettingView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/Settings/WebView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/SwiftUI/ButtonStyles/BetterBorderedButtonStyle.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"App/Common/SwiftUI/ButtonStyles/ListButtonStyle.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"App/Common/SwiftUI/Modifiers/CustomSearchable.swift" = (
 					ios,
 					maccatalyst,
@@ -232,22 +208,6 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/Browse/AddSource/AddSourceFilterMenu.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/AddSource/AddSourceView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/AddSource/ExternalSourceTableCell.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/AddSource/GetButton.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Browse/BrowseViewController.swift" = (
 					ios,
 					maccatalyst,
@@ -261,30 +221,6 @@
 					maccatalyst,
 				);
 				"Features/Browse/SourceCell/SourceTableViewCell.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/SourceSetup/KavitaSetupView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/SourceSetup/KomgaSetupView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/SourceSetup/LocalSetupView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/SourceSetup/OIDCLoginView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/SourceSetup/SelfHostedSourceSetupView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Browse/SourceSetup/SuwayomiSetupView.swift" = (
 					ios,
 					maccatalyst,
 				);
@@ -540,14 +476,6 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/Search/SearchContentView+ViewModel.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Search/SearchContentView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Search/SearchViewController.swift" = (
 					ios,
 					maccatalyst,
@@ -716,51 +644,11 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/Source/Filter/FilterHeaderView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Filter/FilterListSheetView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Source/Home/Carousel.swift" = (
 					ios,
 					maccatalyst,
 				);
 				"Features/Source/Home/CollectionView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Home/HomeComponents/HomeBigScrollerView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Home/HomeComponents/HomeChapterListView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Home/HomeComponents/HomeFiltersView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Home/HomeComponents/HomeImageScrollerView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Home/HomeComponents/HomeLinksView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Home/HomeComponents/HomeListView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Home/HomeComponents/HomeScrollerView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Home/HomeGridView.swift" = (
 					ios,
 					maccatalyst,
 				);
@@ -816,10 +704,6 @@
 					ios,
 					maccatalyst,
 				);
-				"Features/Source/ListingsHeaderView.swift" = (
-					ios,
-					maccatalyst,
-				);
 				"Features/Source/LocalFileImportView.swift" = (
 					ios,
 					maccatalyst,
@@ -829,26 +713,6 @@
 					maccatalyst,
 				);
 				"Features/Source/NewSourceViewController.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/SearchFilterHeaderView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Settings/SourceSettingsView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/Settings/SourceTableCell.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/SourceHomeContentView.swift" = (
-					ios,
-					maccatalyst,
-				);
-				"Features/Source/SourceHomeSkeletonView.swift" = (
 					ios,
 					maccatalyst,
 				);

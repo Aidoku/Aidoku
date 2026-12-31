@@ -161,10 +161,50 @@ iOS must not regress, all macOS changes additive/gated).
   button, tap-zone presets, the reader settings sheet (the iOS `ReaderSettingsView` is UIKit-bound; reader `UserDefaults`
   keys are shared, so values set elsewhere apply), and trackpad swipe paging.
 
+### Browse/Source + Search
+- **Browse** (`Features/Browse/macOS/MacBrowseView.swift`): built on the shared `BrowseViewModel`.
+  - Shows sections for Updates (with an update button), Pinned (reorderable) and Installed.
+  - Search; a context menu with pin, enable/disable and uninstall (the local source asks before deleting files);
+    refresh of source lists.
+  - The shared `AddSourceView` opens as a sheet. Its search uses `.searchable` and its `.aix` import uses `.fileImporter`
+    in place of `customSearchable`/`DocumentPickerView`.
+  - Listens to the same `.updateSourceList(s)` notifications as iOS.
+- **Source** (`Features/Source/macOS/MacSourceView.swift`): the macOS replacement for `NewSourceViewController`.
+  - Browsing uses the shared `ListingsHeaderView` + `SourceHomeContentView`. A macOS init passes in the section's
+    `NavigationCoordinator` in place of a UIKit holding controller.
+  - Search and filters use `SearchFilterHeaderView`, the `FilterListSheetView` sheet, and `SourceSearchViewModel`
+    results in the adaptive `MacMangaGrid`. Enabled filters persist under the iOS key.
+  - A toolbar filter toggle switches to search mode; the More menu has Settings (`SourceSettingsView` in a sheet stack)
+    and Open Website.
+- **Search** (`Features/Search/macOS/MacSearchView.swift`): hosts the shared `SearchContentView`.
+  - Uses the same content-rating/language/source `FilterHeaderView` filters, persisted under `Search.filters`.
+  - Opening a result pushes the search-only `MacSourceView`.
+  - "Search for title" from manga details (`appDelegate.search(for:)`) switches to this section with the query.
+- **Shared home components** (`Features/Source/Home/*`) compile on macOS. Replacements:
+  - `CollectionView.mangaListLayout` is replaced by `MacPagedColumnsView`, with the same 100pt rows, columns per
+    ~340pt and group paging.
+  - `Carousel` is replaced by a SwiftUI paging carousel (`MacCarousel.swift`) that auto-scrolls and pauses on hover.
+  - `HomeGridView` sizes columns from the container width; on macOS, "landscape" means the window is wider than tall.
+- `UIKitScreenShims+macOS.swift`: SwiftUI stand-ins named `MangaViewController`, `SourceListingViewController` and
+  `OldMangaCollectionViewController` (grid metrics only), so shared code that does `path.push(MangaViewController(...))`
+  compiles unchanged.
+- **Settings plumbing un-excluded:**
+  - `SettingView` and `WebView` (`NSViewRepresentable` on macOS).
+  - `LoginShimViewController` (an AppKit `ASWebAuthenticationSession` anchor).
+  - `OIDCLoginView` (a `WKWebView` `NSViewRepresentable`).
+  - Link settings open in the default browser.
+  - Alerts with text fields use a `UITextField` wrapper. `isSecureTextEntry` swaps in an `NSSecureTextField`, and
+    `textFieldDisablesLastActionWhenEmpty` is honoured.
+- `FilterHeaderView` on macOS uses plain buttons and button-style menus with hidden indicators; AppKit pop-up chrome
+  clashed with the chip styling.
+- No-op `keyboardType` and `textInputAutocapitalization` overloads on macOS.
+- Not ported yet: local file import (`LocalFileImportView`), the migrate-sources flow, and the legacy
+  `SourceViewController`. Legacy sources open in `MacSourceView`, which works through the runner abstraction.
+
 ### Snapshot harness (DEBUG only: `App/macOS/MacSnapshotHarness.swift`)
 ```sh
 APP=dd-mac/Build/Products/Debug/Aidoku.app/Contents/MacOS/Aidoku
-$APP -snapshotDir /tmp/snap [-snapshotSection library|browse|...]  # main window: landscape, portrait, narrow
+$APP -snapshotDir /tmp/snap [-snapshotSection library|browse|search]  # main window: landscape, portrait, narrow
 $APP -snapshotDir /tmp/snap -snapshotReader                         # reader with generated pages: paged + strip at 3 sizes
 ```
 - Renders with `cacheDisplay`, so no Screen Recording permission is needed. Each shot logs the requested and actual size,
@@ -176,7 +216,7 @@ $APP -snapshotDir /tmp/snap -snapshotReader                         # reader wit
 - Materials and glass don't render through `cacheDisplay`, so controls on top of content keep a solid scrim.
 
 ## Known gaps / TODO(macOS-port) (grep the tag)
-- Browse/Source + Search, History, and Settings are still placeholders (Stage 2 step 4 comes next).
+- History and Settings sections are still placeholders.
 - Not yet copied from the iOS `AppDelegate`: `performMigration`, the Reachability Wi-Fi-only download observer, the
   notifications delegate, and `scheduleAutoBackup`. Background tasks: BGTaskScheduler is unavailable; use
   `NSBackgroundActivityScheduler`.

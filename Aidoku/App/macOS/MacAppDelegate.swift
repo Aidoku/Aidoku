@@ -354,44 +354,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         title: String,
         message: String? = nil,
         actions: [UIAlertAction] = [],
+        textFieldHandlers: [((UITextField) -> Void)] = [],
+        textFieldDisablesLastActionWhenEmpty: Bool = false,
         completion: (() -> Void)? = nil
     ) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message ?? ""
-
-        let actions = actions.isEmpty
-            ? [UIAlertAction(title: NSLocalizedString("OK"), style: .cancel)]
-            : actions
-        // NSAlert shows the first button as default; put the cancel action last.
-        let ordered = actions.filter { $0.style != .cancel } + actions.filter { $0.style == .cancel }
-        for action in ordered {
-            let button = alert.addButton(withTitle: action.title ?? "")
-            button.isEnabled = action.isEnabled
-            if action.style == .destructive {
-                button.hasDestructiveAction = true
-            }
-            if action.style == .cancel {
-                button.keyEquivalent = "\u{1b}"
-            }
+        // same shape as iOS; rendered as an NSAlert sheet by the UIAlertController shim
+        let alertController = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        for action in actions {
+            alertController.addAction(action)
         }
-
-        let handle: (NSApplication.ModalResponse) -> Void = { response in
-            let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-            if ordered.indices.contains(index) {
-                let action = ordered[index]
-                action.handler?(action)
-            }
-            completion?()
+        for handler in textFieldHandlers {
+            alertController.addTextField(configurationHandler: handler)
         }
-
-        if let window = NSApp.keyWindow ?? NSApp.mainWindow {
-            alert.beginSheetModal(for: window, completionHandler: handle)
-        } else {
-            handle(alert.runModal())
+        if textFieldDisablesLastActionWhenEmpty {
+            alertController.lastActionRequiresText = true
         }
+        alertController.show(completion: completion)
     }
 }
+
 extension AppDelegate: ImagePipeline.Delegate {
     // same as iOS: page-processor requests receive raw data, which may not decode as an image
     nonisolated func imageDecoder(for context: ImageDecodingContext, pipeline: ImagePipeline) -> (any ImageDecoding)? {

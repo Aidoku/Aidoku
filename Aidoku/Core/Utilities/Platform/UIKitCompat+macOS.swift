@@ -206,6 +206,77 @@ enum UITextAutocapitalizationType: Int, Sendable {
     case none, words, sentences, allCharacters
 }
 
+enum UITextAutocorrectionType: Int, Sendable {
+    case `default`, no, yes
+}
+
+/// Stand-in for `UITextField` in alerts: wraps an `NSTextField`, swapping in an
+/// `NSSecureTextField` when `isSecureTextEntry` is set (AppKit can't toggle that in place).
+final class UITextField: NSView {
+    private(set) var field: NSTextField
+
+    override init(frame frameRect: NSRect) {
+        field = NSTextField(frame: NSRect(origin: .zero, size: frameRect.size))
+        super.init(frame: frameRect)
+        install(field)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    private func install(_ newField: NSTextField) {
+        field.removeFromSuperview()
+        newField.frame = bounds
+        newField.autoresizingMask = [.width, .height]
+        addSubview(newField)
+        field = newField
+    }
+
+    var placeholder: String? {
+        get { field.placeholderString }
+        set { field.placeholderString = newValue }
+    }
+
+    var text: String? {
+        get { field.stringValue }
+        set { field.stringValue = newValue ?? "" }
+    }
+
+    var isSecureTextEntry: Bool {
+        get { field is NSSecureTextField }
+        set {
+            guard newValue != isSecureTextEntry else { return }
+            let replacement = newValue ? NSSecureTextField() : NSTextField()
+            replacement.placeholderString = field.placeholderString
+            replacement.stringValue = field.stringValue
+            replacement.contentType = field.contentType
+            install(replacement)
+        }
+    }
+
+    var textContentType: NSTextContentType? {
+        get { field.contentType }
+        set { field.contentType = newValue }
+    }
+
+    var autocorrectionType: UITextAutocorrectionType {
+        get { field.isAutomaticTextCompletionEnabled ? .default : .no }
+        set { field.isAutomaticTextCompletionEnabled = newValue != .no }
+    }
+
+    // keyboard traits have no meaning for a Mac text field
+    var returnKeyType: UIReturnKeyType = .default
+    var keyboardType: UIKeyboardType = .default
+    var autocapitalizationType: UITextAutocapitalizationType = .none
+}
+
+extension NSTextContentType {
+    /// UIKit spelling; AppKit has no dedicated e-mail content type.
+    static var emailAddress: NSTextContentType { .username }
+}
+
 // MARK: - UIAlertAction
 
 /// Minimal stand-in for `UIAlertAction`, rendered with `NSAlert` by the macOS `AppDelegate`.
@@ -229,7 +300,7 @@ final class UIAlertAction {
 // MARK: - UIAlertController
 
 /// Minimal stand-in for `UIAlertController`. Presenting it (via `present(_:animated:)`)
-/// shows an `NSAlert`; text fields become an accessory stack of `NSTextField`s.
+/// shows an `NSAlert`; text fields become an accessory stack of `UITextField` wrappers.
 final class UIAlertController: NSViewController {
     enum Style: Int, Sendable {
         case actionSheet, alert
@@ -238,8 +309,12 @@ final class UIAlertController: NSViewController {
     var message: String?
     let preferredStyle: Style
     private(set) var actions: [UIAlertAction] = []
-    private(set) var textFields: [NSTextField]?
+    private(set) var textFields: [UITextField]?
     var preferredAction: UIAlertAction?
+    /// Mirrors iOS `textFieldDisablesLastActionWhenEmpty`: the last non-cancel button is
+    /// enabled only while the first text field has text.
+    var lastActionRequiresText = false
+    private var textObserver: NSObjectProtocol?
 
     init(title: String?, message: String?, preferredStyle: Style) {
         self.message = message
@@ -261,8 +336,8 @@ final class UIAlertController: NSViewController {
         actions.append(action)
     }
 
-    func addTextField(configurationHandler: ((NSTextField) -> Void)? = nil) {
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+    func addTextField(configurationHandler: ((UITextField) -> Void)? = nil) {
+        let field = UITextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         configurationHandler?(field)
         textFields = (textFields ?? []) + [field]
     }
@@ -291,10 +366,29 @@ final class UIAlertController: NSViewController {
             stack.orientation = .vertical
             stack.frame = NSRect(x: 0, y: 0, width: 260, height: CGFloat(textFields.count) * 30)
             alert.accessoryView = stack
-            alert.window.initialFirstResponder = textFields.first
+            alert.window.initialFirstResponder = textFields.first?.field
+
+            if lastActionRequiresText, let field = textFields.first?.field,
+               let index = ordered.lastIndex(where: { $0.style != .cancel }) {
+                let button = alert.buttons[index]
+                button.isEnabled = !field.stringValue.isEmpty
+                textObserver = NotificationCenter.default.addObserver(
+                    forName: NSControl.textDidChangeNotification,
+                    object: field,
+                    queue: .main
+                ) { [weak button, weak field] _ in
+                    MainActor.assumeIsolated {
+                        button?.isEnabled = !(field?.stringValue.isEmpty ?? true)
+                    }
+                }
+            }
         }
 
         let handle: (NSApplication.ModalResponse) -> Void = { response in
+            if let observer = self.textObserver {
+                NotificationCenter.default.removeObserver(observer)
+                self.textObserver = nil
+            }
             let index = response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
             if ordered.indices.contains(index) {
                 let action = ordered[index]

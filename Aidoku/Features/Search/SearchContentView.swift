@@ -69,7 +69,11 @@ struct SearchContentView: View {
                 }
                 .scrollBackgroundHiddenPlease()
                 .scrollDismissesKeyboardImmediately()
+#if os(macOS)
+                .listStyle(.inset)
+#else
                 .listStyle(.grouped)
+#endif
                 .environment(\.defaultMinListRowHeight, 10)
             }
         }

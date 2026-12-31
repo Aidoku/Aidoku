@@ -47,6 +47,8 @@ struct MacRootView: View {
 
     @SceneStorage("Mac.selectedSection") private var storedSection: MacSection = .library
     @State private var selection: MacSection? = .library
+    /// Overrides the restored section (used by the DEBUG snapshot harness).
+    var initialSection: MacSection?
     @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
     /// True while the window is too narrow for sidebar + content (portrait-like).
     @State private var isCompactWidth = false
@@ -92,7 +94,7 @@ struct MacRootView: View {
         }
         .background { sectionShortcuts }
         .onAppear {
-            selection = storedSection
+            selection = initialSection ?? storedSection
             updateActiveCoordinator()
         }
         .onChange(of: selection) { _, newValue in
@@ -113,6 +115,10 @@ struct MacRootView: View {
             switch section {
                 case .library:
                     MacLibraryView()
+                case .browse:
+                    MacBrowseView()
+                case .search:
+                    MacSearchView()
                 default:
                     // TODO(macOS-port): remaining sections are ported in later stages.
                     ContentUnavailableView(

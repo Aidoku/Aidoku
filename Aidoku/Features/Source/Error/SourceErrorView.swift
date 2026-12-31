@@ -6,7 +6,11 @@
 //
 
 import AidokuRunner
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 // uikit equivalent of ErrorView
 class SourceErrorView: UIView {

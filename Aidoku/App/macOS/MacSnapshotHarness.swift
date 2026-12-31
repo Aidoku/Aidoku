@@ -48,12 +48,10 @@ enum MacSnapshotHarness {
             if readerRequested {
                 await snapshotReader(appDelegate: appDelegate, directory: directory)
             } else {
-                if let section = requestedSection {
-                    appDelegate.requestedSection = section
-                }
-                try? await Task.sleep(for: .seconds(2))
                 await render(
-                    MacRootView().environmentObject(appDelegate).tint(.pink),
+                    MacRootView(initialSection: requestedSection.flatMap(MacSection.init(rawValue:)))
+                        .environmentObject(appDelegate)
+                        .tint(.pink),
                     shots: sizes.map { ($0.name, $0.size, nil) },
                     directory: directory
                 )
