@@ -275,16 +275,24 @@ extension MigrateResultsView {
 
         @EnvironmentObject private var path: NavigationCoordinator
 
+        private func source(for manga: AidokuRunner.Manga) -> AidokuRunner.Source? {
+            targetSources.first { $0.key == manga.sourceKey }
+                ?? SourceManager.shared.store.source(for: manga.sourceKey)
+        }
+
         var body: some View {
             HStack {
                 VStack(alignment: .leading) {
                     Button {
                         path.push(MangaViewController(manga: fromManga, parent: path.rootViewController))
                     } label: {
+                        let source = source(for: fromManga)
                         MangaGridItem(
+                            source: source,
                             title: fromManga.title,
                             coverImage: fromManga.cover ?? ""
                         )
+                        .id(source?.key) // reload the cover if the source is loaded later
                         .aspectRatio(2/3, contentMode: .fit)
                         .frame(maxHeight: maxCoverHeight) // restrict size on ipads
                     }
@@ -302,9 +310,11 @@ extension MigrateResultsView {
                             path.push(MangaViewController(manga: toManga, parent: path.rootViewController))
                         } label: {
                             MangaGridItem(
+                                source: source(for: toManga),
                                 title: toManga.title,
                                 coverImage: toManga.cover ?? ""
                             )
+                            .id(toManga.identifier) // reload the cover with the right source if the match changes
                             .aspectRatio(2/3, contentMode: .fit)
                             .frame(maxHeight: maxCoverHeight)
                         }
