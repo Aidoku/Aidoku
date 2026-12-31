@@ -703,74 +703,12 @@ extension AppDelegate {
                 .init(title: NSLocalizedString("MIGRATE"), style: .default) { _ in
                     if source.features.handlesMigration {
                         // if the source handles the migration, we can migrate all the db ids
-                        self.showLoadingIndicator()
-                        Task {
-                            let (
-                                libraryMangaIds,
-                                libraryChaptersIds,
-                                historyMangaIds,
-                                historyChapterIds,
-                            ) = await CoreDataManager.shared.container.performBackgroundTask { context in
-                                let historyObjects = CoreDataManager.shared.getHistory(sourceKey: source.id, context: context)
-                                return (
-                                    CoreDataManager.shared.getLibraryManga(sourceKey: source.id, context: context)
-                                        .compactMap { $0.manga?.id },
-                                    CoreDataManager.shared.getChapters(sourceKey: source.id, context: context)
-                                        .map { ($0.mangaId, $0.id) },
-                                    historyObjects.map { $0.mangaId },
-                                    historyObjects.map { ($0.mangaId, $0.chapterId) },
-                                )
+                        // wait for the indicator to finish presenting, so that hiding it can't race the presentation
+                        self.showLoadingIndicator(style: .progress) {
+                            Task {
+                                await self.migrateSourceIds(source: source)
+                                await self.hideLoadingIndicator()
                             }
-                            var newMangaIds: [String: String] = [:]
-                            var newChapterIds: [String: String] = [:]
-                            if source.features.handlesNotifications {
-                                try? await source.handleNotification(notification: "system.startMigration")
-                            }
-                            for oldId in libraryMangaIds {
-                                newMangaIds[oldId] = try? await source.handleMigration(kind: .manga, mangaKey: oldId, chapterKey: nil)
-                            }
-                            for oldId in historyMangaIds where newMangaIds[oldId] == nil  {
-                                newMangaIds[oldId] = try? await source.handleMigration(kind: .manga, mangaKey: oldId, chapterKey: nil)
-                            }
-                            for (mangaId, oldId) in libraryChaptersIds {
-                                newChapterIds[oldId] = try? await source.handleMigration(kind: .chapter, mangaKey: mangaId, chapterKey: oldId)
-                            }
-                            if source.features.handlesNotifications {
-                                try? await source.handleNotification(notification: "system.endMigration")
-                            }
-                            for (mangaId, oldId) in historyChapterIds where newChapterIds[oldId] == nil  {
-                                newChapterIds[oldId] = try? await source.handleMigration(kind: .chapter, mangaKey: mangaId, chapterKey: oldId)
-                            }
-                            await CoreDataManager.shared.container.performBackgroundTask { [newMangaIds, newChapterIds] context in
-                                let libraryObjects = CoreDataManager.shared.getLibraryManga(sourceKey: source.id, context: context)
-                                let chapterObjects = CoreDataManager.shared.getChapters(sourceKey: source.id, context: context)
-                                let historyObjects = CoreDataManager.shared.getHistory(sourceKey: source.id, context: context)
-                                for object in libraryObjects {
-                                    guard
-                                        let oldId = object.manga?.id,
-                                        let newId = newMangaIds[oldId]
-                                    else { continue }
-                                    object.manga?.id = newId
-                                }
-                                for object in chapterObjects {
-                                    object.mangaId = newMangaIds[object.mangaId] ?? object.mangaId
-                                    object.id = newChapterIds[object.id] ?? object.id
-                                }
-                                for object in historyObjects {
-                                    object.mangaId = newMangaIds[object.mangaId] ?? object.mangaId
-                                    object.chapterId = newChapterIds[object.chapterId] ?? object.chapterId
-                                }
-                                do {
-                                    try context.save()
-                                } catch {
-                                    LogManager.logger.error("Failed to save id migration: \(error)")
-                                }
-                            }
-
-                            NotificationCenter.default.post(name: .updateLibrary, object: nil)
-                            NotificationCenter.default.post(name: .updateHistory, object: nil)
-
-                            await self.hideLoadingIndicator()
                         }
                     } else {
                         // otherwise, we just show the migration view and let the user do it
@@ -789,6 +727,103 @@ extension AppDelegate {
                 }
             ]
         )
+    }
+
+    private func migrateSourceIds(source: AidokuRunner.Source) async {
+        let wasIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = wasIdleTimerDisabled }
+
+        let (
+            libraryMangaIds,
+            libraryChapterIds,
+            historyMangaIds,
+            historyChapterIds
+        ) = await CoreDataManager.shared.container.performBackgroundTask { context in
+            let historyObjects = CoreDataManager.shared.getHistory(sourceKey: source.id, context: context)
+            return (
+                CoreDataManager.shared.getLibraryManga(sourceKey: source.id, context: context)
+                    .compactMap { $0.manga?.id },
+                CoreDataManager.shared.getChapters(sourceKey: source.id, context: context)
+                    .map { ChapterIdentifier(sourceKey: source.id, mangaKey: $0.mangaId, chapterKey: $0.id) },
+                historyObjects.map { $0.mangaId },
+                historyObjects.map { ChapterIdentifier(sourceKey: source.id, mangaKey: $0.mangaId, chapterKey: $0.chapterId) }
+            )
+        }
+
+        let mangaIds = libraryMangaIds + historyMangaIds
+        let chapterIds = libraryChapterIds + historyChapterIds
+        let total = max(mangaIds.count + chapterIds.count, 1)
+        var completed = 0
+        var shownPercent = 0
+
+        // there can be thousands of items, so skip updates that wouldn't be visible
+        func advanceProgress() {
+            completed += 1
+            let percent = completed * 100 / total
+            guard percent != shownPercent else { return }
+            shownPercent = percent
+            indicatorProgress = Float(percent) / 100
+        }
+
+        var newMangaIds: [String: String] = [:]
+        // chapter ids may only be unique within a manga
+        var newChapterIds: [ChapterIdentifier: String] = [:]
+
+        if source.features.handlesNotifications {
+            try? await source.handleNotification(notification: "system.startMigration")
+        }
+        // library ids come first, so history only requests ids that weren't already migrated
+        for (index, oldId) in mangaIds.enumerated() {
+            if index < libraryMangaIds.count || newMangaIds[oldId] == nil {
+                newMangaIds[oldId] = try? await source.handleMigration(kind: .manga, mangaKey: oldId, chapterKey: nil)
+            }
+            advanceProgress()
+        }
+        for (index, oldId) in chapterIds.enumerated() {
+            if index < libraryChapterIds.count || newChapterIds[oldId] == nil {
+                newChapterIds[oldId] = try? await source.handleMigration(
+                    kind: .chapter,
+                    mangaKey: oldId.mangaKey,
+                    chapterKey: oldId.chapterKey
+                )
+            }
+            advanceProgress()
+        }
+        if source.features.handlesNotifications {
+            try? await source.handleNotification(notification: "system.endMigration")
+        }
+
+        await CoreDataManager.shared.container.performBackgroundTask { [newMangaIds, newChapterIds] context in
+            let libraryObjects = CoreDataManager.shared.getLibraryManga(sourceKey: source.id, context: context)
+            let chapterObjects = CoreDataManager.shared.getChapters(sourceKey: source.id, context: context)
+            let historyObjects = CoreDataManager.shared.getHistory(sourceKey: source.id, context: context)
+            for object in libraryObjects {
+                guard
+                    let oldId = object.manga?.id,
+                    let newId = newMangaIds[oldId]
+                else { continue }
+                object.manga?.id = newId
+            }
+            for object in chapterObjects {
+                let oldId = ChapterIdentifier(sourceKey: source.id, mangaKey: object.mangaId, chapterKey: object.id)
+                object.mangaId = newMangaIds[oldId.mangaKey] ?? oldId.mangaKey
+                object.id = newChapterIds[oldId] ?? oldId.chapterKey
+            }
+            for object in historyObjects {
+                let oldId = ChapterIdentifier(sourceKey: source.id, mangaKey: object.mangaId, chapterKey: object.chapterId)
+                object.mangaId = newMangaIds[oldId.mangaKey] ?? oldId.mangaKey
+                object.chapterId = newChapterIds[oldId] ?? oldId.chapterKey
+            }
+            do {
+                try context.save()
+            } catch {
+                LogManager.logger.error("Failed to save id migration: \(error)")
+            }
+        }
+
+        NotificationCenter.default.post(name: .updateLibrary, object: nil)
+        NotificationCenter.default.post(name: .updateHistory, object: nil)
     }
 
     func presentAlert(
