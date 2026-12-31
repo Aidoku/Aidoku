@@ -5,6 +5,7 @@
 //  Created by skitty on 8/16/26.
 //
 
+#if !os(macOS) // BGTaskScheduler is unavailable on native macOS
 import BackgroundTasks
 
 extension BGTaskScheduler {
@@ -16,3 +17,4 @@ extension BGTaskScheduler {
        }
     }
 }
+#endif

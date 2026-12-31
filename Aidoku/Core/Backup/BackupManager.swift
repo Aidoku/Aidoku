@@ -7,7 +7,11 @@
 
 import BackgroundTasks
 import Foundation
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 actor BackupManager {
     static let shared = BackupManager()
@@ -727,7 +731,7 @@ extension BackupManager {
 // MARK: Automatic Backups
 extension BackupManager {
     nonisolated func register() {
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(macOS) // TODO(macOS-port): use NSBackgroundActivityScheduler
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.backupTaskIdentifier, using: nil) { @Sendable [weak self] task in
             guard let self, let task = task as? BGProcessingTask else { return }
 
@@ -741,7 +745,7 @@ extension BackupManager {
 
     func scheduleAutoBackup(from date: Date? = nil) {
         guard AppSettings.backups.autoBackups.enabled.get() else {
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(macOS) // TODO(macOS-port): use NSBackgroundActivityScheduler
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.backupTaskIdentifier)
 #endif
             return
@@ -763,7 +767,7 @@ extension BackupManager {
                 _ = await createAutoBackup()
             }
         } else {
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(macOS) // TODO(macOS-port): use NSBackgroundActivityScheduler
             // schedule task for the future
             let request = BGProcessingTaskRequest(identifier: Self.backupTaskIdentifier)
             request.earliestBeginDate = nextUpdateTime

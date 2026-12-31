@@ -38,7 +38,11 @@ actor Reachability {
 
         guard gotFlags, flags.contains(.reachable) else { return .none }
 
+#if os(macOS)
+        return .wifi // no cellular interface concept on macOS
+#else
         return flags.contains(.isWWAN) ? .cellular : .wifi
+#endif
     }
 
     func registerConnectionTypeObserver(

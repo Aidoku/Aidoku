@@ -7,7 +7,9 @@
 
 import AidokuRunner
 import CoreData
+#if canImport(UIKit)
 import UIKit
+#endif
 
 @MainActor
 class LibraryViewModel {

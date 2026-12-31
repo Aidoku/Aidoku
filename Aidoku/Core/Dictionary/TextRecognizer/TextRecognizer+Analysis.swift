@@ -5,7 +5,11 @@
 //  Created by GameFuzzy on 7/11/26.
 //
 
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 import Vision
 
 @available(iOS 18.0, *)

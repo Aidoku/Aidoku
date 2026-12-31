@@ -7,7 +7,11 @@
 
 import Combine
 import Nuke
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 @MainActor
 final class YearInReviewManager: ObservableObject {
@@ -215,7 +219,12 @@ actor YearInReviewStore {
         var archivedSummary = try await Self.downloadCovers(summary, to: assetsDirectory)
         try Task.checkCancellation()
 
+#if os(macOS)
+        // TODO(macOS-port): YearInReviewRecapImage (share-image renderer) is UIKit-only for now.
+        let images: [Data] = []
+#else
         let images = try await YearInReviewRecapImage.generatePNGData(summary: archivedSummary, timeZone: timeZone)
+#endif
         try Task.checkCancellation()
         guard images.count == 3, images.allSatisfy({ !$0.isEmpty }) else {
             throw YearInReviewStoreError.invalidShareImages

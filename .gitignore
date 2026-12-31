@@ -20,3 +20,7 @@ build/
 
 # Xcode-Build-Server
 buildServer.json
+
+# Local derived data
+dd-mac/
+dd-ios/

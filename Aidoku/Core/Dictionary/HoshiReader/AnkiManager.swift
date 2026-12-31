@@ -51,6 +51,10 @@ class AnkiManager {
     }
 
     func showNotes(fields: [String: String], formatIndex: Int) async {
+#if os(macOS)
+        // TODO(macOS-port): present DictionaryVocabDetailsView once it compiles on macOS.
+        return
+#else
         guard
             #available(iOS 18.0, *),
             let presentationController = await UIApplication.shared.appDelegate?.topViewController,
@@ -63,6 +67,7 @@ class AnkiManager {
             let viewController = UIHostingController(rootView: DictionaryVocabDetailsView(entry: entry))
             presentationController.present(viewController, animated: true)
         }
+#endif
     }
 
     func addNote(content: [String: String], context: MiningContext, formatId: UUID) async -> Bool {

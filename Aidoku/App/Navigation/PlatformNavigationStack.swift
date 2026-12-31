@@ -12,6 +12,11 @@ struct PlatformNavigationStack<Content: View>: View {
     @ContentBuilder let content: Content
 
     var body: some View {
+#if os(macOS)
+        NavigationStack {
+            content
+        }
+#else
         if #available(iOS 16.0, macOS 13.0, *) {
             NavigationStack {
                 content
@@ -22,5 +27,6 @@ struct PlatformNavigationStack<Content: View>: View {
             }
             .navigationViewStyle(.stack)
         }
+#endif
     }
 }

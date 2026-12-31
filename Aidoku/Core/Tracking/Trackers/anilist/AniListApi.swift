@@ -5,7 +5,11 @@
 //  Created by Koding Dev on 19/7/2022.
 //
 
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 actor AniListApi {
     private let encoder = JSONEncoder()

@@ -5,7 +5,11 @@
 //  Created by skitty on 8/29/26.
 //
 
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 struct GeneralSettings: Sendable {
     var keys: [any SettingsDefault] {

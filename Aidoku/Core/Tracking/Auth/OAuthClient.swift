@@ -6,7 +6,11 @@
 //
 
 import CryptoKit
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 actor OAuthClient {
     let id: String

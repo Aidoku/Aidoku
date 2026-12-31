@@ -15,8 +15,8 @@
 		FB662EDE2DA816CF00007514 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = FB662EDD2DA816CF00007514 /* MarkdownUI */; };
 		FB7B7ED8278CE949001E6EAF /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = FB7B7ED7278CE949001E6EAF /* ZIPFoundation */; };
 		FBAED40C2E3A762800B81E74 /* SwiftUIIntrospect in Frameworks */ = {isa = PBXBuildFile; productRef = FBAED40B2E3A762800B81E74 /* SwiftUIIntrospect */; };
-		FBBCB31D2E08D6B000ED5CAB /* Gifu in Frameworks */ = {isa = PBXBuildFile; productRef = FBBCB31C2E08D6B000ED5CAB /* Gifu */; };
-		FBE53F0C29CC015E00899601 /* AsyncDisplayKit in Frameworks */ = {isa = PBXBuildFile; productRef = FBE53F0B29CC015E00899601 /* AsyncDisplayKit */; };
+		FBBCB31D2E08D6B000ED5CAB /* Gifu in Frameworks */ = {isa = PBXBuildFile; platformFilters = (ios, maccatalyst, ); productRef = FBBCB31C2E08D6B000ED5CAB /* Gifu */; };
+		FBE53F0C29CC015E00899601 /* AsyncDisplayKit in Frameworks */ = {isa = PBXBuildFile; platformFilters = (ios, maccatalyst, ); productRef = FBE53F0B29CC015E00899601 /* AsyncDisplayKit */; };
 		FBFDF5F82DF799180064F603 /* AidokuRunner in Frameworks */ = {isa = PBXBuildFile; productRef = FBFDF5F72DF799180064F603 /* AidokuRunner */; };
 /* End PBXBuildFile section */
 
@@ -43,6 +43,896 @@
 				Aidoku.xcconfig,
 				Info.plist,
 			);
+			platformFiltersByRelativePath = {
+				"App/AppDelegate.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/AsyncDisplayKit/BaseCollectionViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/AsyncDisplayKit/BaseObservingCellNode.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/AsyncDisplayKit/BaseObservingViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/AsyncDisplayKit/BaseTableViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/AsyncDisplayKit/BaseViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Manga/MangaCollectionViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Manga/OldMangaCollectionViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Manga/SwiftUI/MangaCoverView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Manga/SwiftUI/MangaGridItem.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Manga/UIKit/DoubleBadgeView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Manga/UIKit/MangaGridCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Manga/UIKit/MangaListCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Settings/LoginShimViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Settings/SettingHeaderView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Settings/SettingView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/Settings/WebView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/ButtonStyles/BetterBorderedButtonStyle.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/ButtonStyles/ListButtonStyle.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Images/SourceIconView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Images/SourceImageView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Modifiers/ClearStaleListSelection.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Modifiers/CustomSearchable.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Modifiers/InterfaceOrientationsViewModifier.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Modifiers/OnReportScrollVisibilityChange.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Wrappers/DocumentPickerView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Wrappers/GIFImage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Wrappers/ImagePicker.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/SwiftUI/Wrappers/SafariView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/UIKit/CategorySelectViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/UIKit/CircularProgressView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/UIKit/EmptyPageStackView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/UIKit/LockedPageStackView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/UIKit/MiniModalViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Common/UIKit/SelectionCheckView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Navigation/NavigationController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Navigation/NavigationCoordinator.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Navigation/SwiftUINavigationViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Root/IncognitoBannerView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/Root/TabBarController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"App/SceneDelegate.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/SwiftUIIntrospect/iOSVersion.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UIApplication.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UICollectionView+CellRegistration.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UIHostingController+SafeArea.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UIImage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UIKeyModifierFlags.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UINavigationController+DismissGestures.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UINavigationItem.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UIStepper.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UISwitch.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UIToolbar.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UIView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Extensions/UIKit/UIViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/AddSource/AddSourceFilterMenu.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/AddSource/AddSourceView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/AddSource/ExternalSourceTableCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/AddSource/GetButton.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/BrowseViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SmallSectionHeaderConfiguration.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SourceCell/GetButtonView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SourceCell/SourceTableViewCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SourceSetup/KavitaSetupView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SourceSetup/KomgaSetupView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SourceSetup/LocalSetupView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SourceSetup/OIDCLoginView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SourceSetup/SelfHostedSourceSetupView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Browse/SourceSetup/SuwayomiSetupView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Dictionary/Overlay/DictionaryOverlayButton.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Dictionary/Overlay/DictionaryOverlayController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Dictionary/Overlay/DictionaryOverlayPassthroughView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Dictionary/Popup/PopupView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Dictionary/Popup/PopupWebView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Dictionary/ReaderDictionaryCoordinator.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/History/HistoryView+ViewModel.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/History/HistoryView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Library/AddToCategoryViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Library/DownloadQueueView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Library/LibraryCategorySelectionHeader.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Library/LibraryViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/ChapterTableCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/ExpandableTextView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/MangaCoverPageView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/MangaDetailsHeaderView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/MangaView+ViewModel.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/MangaView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/MangaViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/Tracking/TrackerAddView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/Tracking/TrackerListView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/Tracking/TrackerModalViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/Tracking/TrackerSearchView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/Tracking/TrackerSettingOptionView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/Tracking/TrackerSettingOptionViewCoordinator.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/Tracking/TrackerUnavailableItemView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Manga/Tracking/TrackerView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Migration/MigrateResultsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Migration/MigrateSelectDestinationView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Migration/MigrateSelectSeriesView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Migration/MigrateSingleSearchView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Migration/MigrateSourcesView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Page/MarkdownView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Page/ReaderInfoPageView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Page/ReaderPageDescriptionButtonView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Page/ReaderPageView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Page/ReaderTransitionNode.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Processing/CropBordersProcessor.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Processing/DownsampleProcessor.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Processing/UpscaleProcessor.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/ReaderChapterListView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/ReaderNavigationController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/ReaderPagePrefetcher.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/ReaderSettingsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/ReaderViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Paged/PageBackground.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Paged/ReaderDoublePageViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Paged/ReaderPageViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Paged/ReaderPagedViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Paged/ZoomableScrollView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/ReaderReaderDelegate.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/Paged/ChapterTransitionViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/Paged/ReaderPagedTextViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/Paged/TextDoublePageViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/Paged/TextPaginator.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/Paged/TextSinglePageViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/ReaderTextTheme.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/Scroll/HostingController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/Scroll/ReaderTextView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Text/Scroll/ReaderTextViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/GIFImageNode.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/HeightQueryable.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/HostingNode.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/ReaderWebtoonPageNode.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/ReaderWebtoonTransitionNode.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/ReaderWebtoonViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/VerticalContentOffsetPreservingLayout.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/Zooming/ZoomableCollectionView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Readers/Webtoon/Zooming/ZoomableCollectionViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Toolbar/LiquidLensView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Toolbar/ReaderSliderView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Reader/Toolbar/ReaderToolbarView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Search/SearchContentView+ViewModel.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Search/SearchContentView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Search/SearchViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Backups/AutomaticBackupsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Backups/BackupsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Categories/CategoriesView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Categories/FilterGroupsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Dictionaries/DictionaryListView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Dictionaries/DictionaryVocabDetailsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Dictionaries/DictionaryVocabListView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Downloads/DownloadedMangaView+ViewModel.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Downloads/DownloadedMangaView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Downloads/DownloadsView+ViewModel.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Downloads/DownloadsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Insights/InsightsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/LogViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/Settings.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/SettingsAboutView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/SettingsTrackingView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/SettingsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/SourceListsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/UpscaleModelListView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/ActiveDay/YearInReviewActiveDayPage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Common/YearInReviewAnimationProgress.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Common/YearInReviewBar.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Common/YearInReviewCount.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Common/YearInReviewCover.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Common/YearInReviewCoverBackground.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Intro/YearInReviewIntroPage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Monthly/YearInReviewMonthlyReadingPage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/ReadingTime/YearInReviewReadingTimePage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Series/YearInReviewSeriesPage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Share/YearInReviewRecapCarousel.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Share/YearInReviewRecapImage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/Share/YearInReviewSharePage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/YearInReviewFittedContent.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/YearInReviewPage.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/YearInReviewPageFooter.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/Pages/YearInReviewPageView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/YearInReviewHeader.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/YearInReviewOpenCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/YearInReviewVerticalPager.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Settings/YearInReview/YearInReviewView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Error/SourceErrorView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Filter/FilterHeaderView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Filter/FilterListSheetView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/Carousel.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/CollectionView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/HomeComponents/HomeBigScrollerView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/HomeComponents/HomeChapterListView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/HomeComponents/HomeFiltersView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/HomeComponents/HomeImageScrollerView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/HomeComponents/HomeLinksView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/HomeComponents/HomeListView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/HomeComponents/HomeScrollerView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Home/HomeGridView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Filters/FilterCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Filters/FilterModalViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Filters/FilterStackView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Info/SourceInfoHeaderView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Info/SourceInfoViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/MangaListSelectionHeader.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Settings/SegmentTableViewCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Settings/SettingSelectViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Settings/SettingsTableViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Settings/StepperTableViewCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/Settings/TextInputTableViewCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/SourceViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Legacy/SourceViewModel.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/ListingsHeaderView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/LocalFileImportView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/MangaListViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/NewSourceViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/SearchFilterHeaderView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Settings/SourceSettingsView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/Settings/SourceTableCell.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/SourceHomeContentView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/SourceHomeSkeletonView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/SourceListingViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Source/SourceSearchViewController.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Updates/MangaUpdateItemView.swift" = (
+					ios,
+					maccatalyst,
+				);
+				"Features/Updates/MangaUpdatesView.swift" = (
+					ios,
+					maccatalyst,
+				);
+			};
 			target = FB1B4834277CE1920056D02C /* Aidoku */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -502,6 +1392,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Aidoku;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
+				"INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace[sdk=macosx*]" = YES;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Aidoku needs FaceID permissions for user-defined settings";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Aidoku needs permission to connect to local Komga and Kavita servers";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Aidoku needs permission to save pages in your photo library";
@@ -518,7 +1409,9 @@
 				MARKETING_VERSION = 0.9.1;
 				PRODUCT_NAME = Aidoku;
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				SDKROOT = iphoneos;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -545,6 +1438,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Aidoku;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = NO;
+				"INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace[sdk=macosx*]" = YES;
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Aidoku needs FaceID permissions for user-defined settings";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Aidoku needs permission to connect to local Komga and Kavita servers";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Aidoku needs permission to save pages in your photo library";
@@ -561,7 +1455,9 @@
 				MARKETING_VERSION = 0.9.1;
 				PRODUCT_NAME = Aidoku;
 				PROVISIONING_PROFILE_SPECIFIER = "";
-				SDKROOT = iphoneos;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = auto;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";

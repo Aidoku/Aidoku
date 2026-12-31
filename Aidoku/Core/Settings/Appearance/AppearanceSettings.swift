@@ -5,7 +5,11 @@
 //  Created by skitty on 8/29/26.
 //
 
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 struct AppearanceSettings: Sendable {
     var keys: [any SettingsDefault] {

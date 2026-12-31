@@ -5,7 +5,11 @@
 //  Created by skitty on 7/19/26.
 //
 
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 @available(iOS 18.0, *)
 private actor DictionaryTextAnalysisQueue {

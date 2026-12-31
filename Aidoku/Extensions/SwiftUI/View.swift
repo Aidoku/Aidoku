@@ -7,6 +7,7 @@
 
 import SwiftUI
 
+#if !os(macOS)
 struct NoHitTesting: ViewModifier {
     func body(content: Content) -> some View {
         SwiftUIWrapper { content }.allowsHitTesting(false)
@@ -20,12 +21,17 @@ struct SwiftUIWrapper<T: View>: UIViewControllerRepresentable {
     }
     func updateUIViewController(_ uiViewController: UIHostingController<T>, context: Context) {}
 }
+#endif
 
 extension View {
     @ContentBuilder
     func userInteractionDisabled(_ disabled: Bool = true) -> some View {
         if disabled {
+#if os(macOS)
+            self.allowsHitTesting(false)
+#else
             self.modifier(NoHitTesting())
+#endif
         } else {
             self
         }
@@ -88,6 +94,9 @@ extension View {
 //    }
 
     func scrollBackgroundHiddenPlease() -> some View {
+#if os(macOS)
+        return self.scrollContentBackground(.hidden)
+#else
         if #available(iOS 16.0, macOS 13.0, *) {
             return self.scrollContentBackground(.hidden)
         } else {
@@ -95,6 +104,7 @@ extension View {
                 scrollView.backgroundColor = .clear
             }
         }
+#endif
     }
 
     func scrollPositionPlease(id: Binding<(some Hashable)?>, anchor: UnitPoint? = nil) -> some View {
@@ -114,11 +124,15 @@ extension View {
     }
 
     func listSectionSpacingPlease(_ spacing: CGFloat) -> some View {
+#if os(macOS)
+        return self // listSectionSpacing is unavailable on macOS
+#else
         if #available(iOS 17.0, *) {
             return self.listSectionSpacing(spacing)
         } else {
             return self
         }
+#endif
     }
 
     func scrollDismissesKeyboardInteractively() -> some View {
@@ -158,19 +172,27 @@ extension View {
     }
 
     func navigationTransitionZoom(sourceID: some Hashable, in namespace: Namespace.ID) -> some View {
+#if os(macOS)
+        return self // zoom navigation transitions are unavailable on macOS
+#else
         if #available(iOS 18.0, *) {
             return self.navigationTransition(.zoom(sourceID: sourceID, in: namespace))
         } else {
             return self
         }
+#endif
     }
 
     func menuActionDismissDisabled() -> some View {
+#if os(macOS)
+        return self // menuActionDismissBehavior(.disabled) is unavailable on macOS
+#else
         if #available(iOS 16.4, *) {
             return self.menuActionDismissBehavior(.disabled)
         } else {
             return self
         }
+#endif
     }
 
     func centerScrollAnchorPlease() -> some View {

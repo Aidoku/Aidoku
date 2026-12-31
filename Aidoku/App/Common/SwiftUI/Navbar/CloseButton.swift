@@ -11,6 +11,11 @@ struct CloseButton: View {
     let action: () -> Void
 
     var body: some View {
+#if os(macOS)
+        Button(role: .close) {
+            action()
+        }
+#else
         if #available(iOS 26.0, *) {
             Button(role: .close) {
                 action()
@@ -18,9 +23,11 @@ struct CloseButton: View {
         } else {
             CloseButtonUIKit(action: action)
         }
+#endif
     }
 }
 
+#if !os(macOS)
 struct CloseButtonUIKit: UIViewRepresentable {
     private let action: () -> Void
 
@@ -32,3 +39,4 @@ struct CloseButtonUIKit: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIButton, context: Context) {}
 }
+#endif

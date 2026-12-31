@@ -1,0 +1,286 @@
+//
+//  UIKitCompat+macOS.swift
+//  Aidoku (macOS)
+//
+//  Thin compile-time shims that map the handful of UIKit names used by shared
+//  (Core) code onto their AppKit equivalents, so that code compiles unchanged
+//  on native macOS. This file is empty on iOS / Mac Catalyst.
+//
+//  TODO(macOS-port): these are deliberately minimal. Prefer replacing call sites
+//  with cross-platform SwiftUI/Foundation APIs over growing this file.
+//
+
+#if os(macOS)
+import AppKit
+import SwiftUI
+
+// MARK: - Type aliases
+
+/// Shadows both `AidokuRunner.PlatformImage` (`NSImageFixed`) and `Nuke.PlatformImage`
+/// (`NSImage`) inside the app module so existing code keeps treating it as an image class.
+typealias PlatformImage = NSImage
+typealias UIImage = NSImage
+typealias UIColor = NSColor
+typealias UIFont = NSFont
+typealias UIView = NSView
+typealias UIViewController = NSViewController
+typealias UIEdgeInsets = NSEdgeInsets
+
+// MARK: - NSImage
+
+extension NSImage {
+    /// Mirrors `AidokuRunner`'s `UIImage.image` shim.
+    var image: NSImage { self }
+
+    convenience init(cgImage: CGImage) {
+        self.init(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+    }
+
+    convenience init(cgImage: CGImage, scale: CGFloat, orientation: UIImage.Orientation) {
+        let scale = scale > 0 ? scale : 1
+        self.init(
+            cgImage: cgImage,
+            size: NSSize(width: CGFloat(cgImage.width) / scale, height: CGFloat(cgImage.height) / scale)
+        )
+    }
+
+    enum Orientation: Int, Sendable {
+        case up, down, left, right, upMirrored, downMirrored, leftMirrored, rightMirrored
+    }
+
+    /// AppKit images carry no orientation; always `.up`.
+    var imageOrientation: Orientation { .up }
+
+    var scale: CGFloat {
+        guard let rep = representations.first, rep.pixelsWide > 0, size.width > 0 else { return 1 }
+        return CGFloat(rep.pixelsWide) / size.width
+    }
+
+    var cgImage: CGImage? {
+        var rect = CGRect(origin: .zero, size: size)
+        return cgImage(forProposedRect: &rect, context: nil, hints: nil)
+    }
+
+    convenience init?(systemName: String) {
+        self.init(systemSymbolName: systemName, accessibilityDescription: nil)
+    }
+
+    func heicData() -> Data? {
+        guard let cgImage else { return nil }
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, "public.heic" as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(destination, cgImage, nil)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return data as Data
+    }
+
+    private func bitmapRep() -> NSBitmapImageRep? {
+        if let cgImage {
+            return NSBitmapImageRep(cgImage: cgImage)
+        }
+        guard let tiff = tiffRepresentation else { return nil }
+        return NSBitmapImageRep(data: tiff)
+    }
+
+    func pngData() -> Data? {
+        bitmapRep()?.representation(using: .png, properties: [:])
+    }
+
+    func jpegData(compressionQuality: CGFloat) -> Data? {
+        bitmapRep()?.representation(using: .jpeg, properties: [.compressionFactor: compressionQuality])
+    }
+}
+
+// MARK: - NSColor semantic colors
+
+extension NSColor {
+    static var systemBackground: NSColor { .windowBackgroundColor }
+    static var secondarySystemBackground: NSColor { .controlBackgroundColor }
+    static var tertiarySystemBackground: NSColor { .textBackgroundColor }
+    static var systemGroupedBackground: NSColor { .windowBackgroundColor }
+    static var secondarySystemGroupedBackground: NSColor { .controlBackgroundColor }
+    static var tertiarySystemGroupedBackground: NSColor { .textBackgroundColor }
+    static var label: NSColor { .labelColor }
+    static var secondaryLabel: NSColor { .secondaryLabelColor }
+    static var tertiaryLabel: NSColor { .tertiaryLabelColor }
+    static var quaternaryLabel: NSColor { .quaternaryLabelColor }
+    static var placeholderText: NSColor { .placeholderTextColor }
+    static var separator: NSColor { .separatorColor }
+    static var opaqueSeparator: NSColor { .gridColor }
+    static var link: NSColor { .linkColor }
+    static var tintColor: NSColor { .controlAccentColor }
+    static var systemFill: NSColor { .systemGray.withAlphaComponent(0.2) }
+    static var secondarySystemFill: NSColor { .systemGray.withAlphaComponent(0.16) }
+    static var tertiarySystemFill: NSColor { .systemGray.withAlphaComponent(0.12) }
+    static var quaternarySystemFill: NSColor { .systemGray.withAlphaComponent(0.08) }
+    static var systemGray2: NSColor { .systemGray.withAlphaComponent(0.85) }
+    static var systemGray3: NSColor { .systemGray.withAlphaComponent(0.7) }
+    static var systemGray4: NSColor { .systemGray.withAlphaComponent(0.55) }
+    static var systemGray5: NSColor { .systemGray.withAlphaComponent(0.35) }
+    static var systemGray6: NSColor { .systemGray.withAlphaComponent(0.2) }
+}
+
+// MARK: - Dynamic colors
+
+enum UIUserInterfaceStyle: Int, Sendable {
+    case unspecified, light, dark
+}
+
+/// Only the trait that shared code reads inside `UIColor(dynamicProvider:)`.
+struct UITraitCollection: Sendable {
+    let userInterfaceStyle: UIUserInterfaceStyle
+}
+
+extension NSColor {
+    convenience init(dynamicProvider: @escaping @Sendable (UITraitCollection) -> NSColor) {
+        self.init(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return dynamicProvider(UITraitCollection(userInterfaceStyle: isDark ? .dark : .light))
+        }
+    }
+}
+
+// MARK: - SwiftUI bridging initializers
+
+extension Color {
+    init(uiColor: NSColor) {
+        self.init(nsColor: uiColor)
+    }
+}
+
+extension Image {
+    init(uiImage: NSImage) {
+        self.init(nsImage: uiImage)
+    }
+}
+
+// MARK: - UIDevice
+
+enum UIUserInterfaceIdiom: Int, Sendable {
+    case unspecified = -1
+    case phone, pad, tv, carPlay, mac, vision
+}
+
+@MainActor
+final class UIDevice {
+    static let current = UIDevice()
+
+    nonisolated var userInterfaceIdiom: UIUserInterfaceIdiom { .mac }
+    var systemVersion: String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+    }
+    var model: String { "Mac" }
+}
+
+// MARK: - Text input traits
+
+// Raw values match UIKit so settings serialized on iOS decode identically.
+enum UIReturnKeyType: Int, Sendable {
+    case `default`, go, google, join, next, route, search, send, yahoo, done, emergencyCall, `continue`
+}
+
+enum UIKeyboardType: Int, Sendable {
+    case `default`, asciiCapable, numbersAndPunctuation, URL, numberPad, phonePad, namePhonePad
+    case emailAddress, decimalPad, twitter, webSearch, asciiCapableNumberPad
+}
+
+enum UITextAutocapitalizationType: Int, Sendable {
+    case none, words, sentences, allCharacters
+}
+
+// MARK: - UIAlertAction
+
+/// Minimal stand-in for `UIAlertAction`, rendered with `NSAlert` by the macOS `AppDelegate`.
+final class UIAlertAction {
+    enum Style: Int, Sendable {
+        case `default`, cancel, destructive
+    }
+
+    let title: String?
+    let style: Style
+    let handler: ((UIAlertAction) -> Void)?
+    var isEnabled = true
+
+    init(title: String?, style: Style, handler: ((UIAlertAction) -> Void)? = nil) {
+        self.title = title
+        self.style = style
+        self.handler = handler
+    }
+}
+
+// MARK: - UIApplication
+
+/// Minimal stand-in for `UIApplication`, covering what shared code touches.
+@MainActor
+final class UIApplication {
+    static let shared = UIApplication()
+
+    enum State: Int, Sendable {
+        case active, inactive, background
+    }
+
+    nonisolated static let significantTimeChangeNotification = NSNotification.Name.NSSystemClockDidChange
+    nonisolated static let willEnterForegroundNotification = NSApplication.willBecomeActiveNotification
+    nonisolated static let didEnterBackgroundNotification = NSApplication.didResignActiveNotification
+    nonisolated static let didBecomeActiveNotification = NSApplication.didBecomeActiveNotification
+    nonisolated static let willResignActiveNotification = NSApplication.willResignActiveNotification
+    nonisolated static let willTerminateNotification = NSApplication.willTerminateNotification
+    nonisolated static let openSettingsURLString = "x-apple.systempreferences:"
+
+    var appDelegate: AppDelegate? {
+        NSApp.delegate as? AppDelegate ?? AppDelegate.shared
+    }
+
+    var applicationState: State {
+        NSApp.isActive ? .active : .background
+    }
+
+    private var idleActivity: NSObjectProtocol?
+
+    /// Maps to a `ProcessInfo` activity that prevents idle sleep.
+    var isIdleTimerDisabled: Bool {
+        get { idleActivity != nil }
+        set {
+            if newValue, idleActivity == nil {
+                idleActivity = ProcessInfo.processInfo.beginActivity(
+                    options: [.idleDisplaySleepDisabled, .userInitiated],
+                    reason: "Aidoku long-running task"
+                )
+            } else if !newValue, let activity = idleActivity {
+                ProcessInfo.processInfo.endActivity(activity)
+                idleActivity = nil
+            }
+        }
+    }
+
+    func open(_ url: URL, options: [String: Any] = [:], completionHandler: ((Bool) -> Void)? = nil) {
+        let result = NSWorkspace.shared.open(url)
+        completionHandler?(result)
+    }
+
+    func canOpenURL(_ url: URL) -> Bool {
+        NSWorkspace.shared.urlForApplication(toOpen: url) != nil
+    }
+}
+
+// MARK: - NSViewController presentation compat
+
+extension NSViewController {
+    func present(_ viewController: NSViewController, animated: Bool, completion: (() -> Void)? = nil) {
+        presentAsSheet(viewController)
+        completion?()
+    }
+
+    func dismiss(animated: Bool, completion: (() -> Void)? = nil) {
+        if let presentingViewController {
+            presentingViewController.dismiss(self)
+        } else {
+            view.window?.close()
+        }
+        completion?()
+    }
+}
+#endif

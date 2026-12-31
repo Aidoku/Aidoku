@@ -5,7 +5,11 @@
 //  Created by Skitty on 6/10/25.
 //
 
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 enum LocalFileManagerError: Error {
     case invalidFileType

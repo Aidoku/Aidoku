@@ -5,7 +5,11 @@
 //  Created by skitty on 3/17/26.
 //
 
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 struct LibraryFilter: Codable, Hashable {
     var type: FilterMethod

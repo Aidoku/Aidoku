@@ -9,7 +9,11 @@ import AidokuRunner
 import BackgroundTasks
 import CoreData
 import Nuke
+#if canImport(UIKit)
 import UIKit
+#else
+import AppKit
+#endif
 
 actor MangaManager {
     static let shared = MangaManager()
@@ -327,7 +331,7 @@ extension MangaManager {
 // MARK: - Library Updating
 extension MangaManager {
     nonisolated func register() {
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(macOS)
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskIdentifier, using: nil) { @Sendable [weak self] task in
             guard let self else { return }
 
@@ -357,7 +361,7 @@ extension MangaManager {
             default: 0
         }
         guard interval > 0 else {
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(macOS)
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
 #endif
             return
@@ -371,7 +375,7 @@ extension MangaManager {
                 await refreshLibrary()
             }
         } else {
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(macOS)
             // schedule task for the future
             let request = BGProcessingTaskRequest(identifier: Self.taskIdentifier)
             request.earliestBeginDate = nextUpdateTime
@@ -393,7 +397,7 @@ extension MangaManager {
         targetCategory = category
         self.skipReachabilityCheck = skipReachabilityCheck
 
-#if !targetEnvironment(simulator)
+#if !targetEnvironment(simulator) && !os(macOS)
         if #available(iOS 26.0, *), AppSettings.library.backgroundRefresh.get(), !ProcessInfo.processInfo.isMacCatalystApp {
             let request = BGContinuedProcessingTaskRequest(
                 identifier: Self.taskIdentifier,
@@ -418,7 +422,12 @@ extension MangaManager {
         forceAll: Bool = false,
         task: (ProgressReporting & Sendable)? = nil
     ) async {
+#if os(macOS)
+        // macOS: the AppDelegate exposes the same refresh-progress API as the iOS TabBarController
+        let tabController = await UIApplication.shared.appDelegate
+#else
         let tabController = await UIApplication.shared.firstKeyWindow?.rootViewController as? TabBarController
+#endif
 
         if libraryRefreshTask != nil {
             // wait for already running library refresh
@@ -439,12 +448,14 @@ extension MangaManager {
                             tabController?.setLibraryRefreshProgress(Float(progress.fractionCompleted))
                             task?.progress.totalUnitCount = progress.totalUnitCount
                             task?.progress.completedUnitCount = progress.completedUnitCount
+#if !os(macOS)
                             if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {
                                 task.updateTitle(
                                     NSLocalizedString("REFRESHING_LIBRARY"),
                                     subtitle: String(format: NSLocalizedString("%i_OF_%i"), progress.completedUnitCount, progress.totalUnitCount)
                                 )
                             }
+#endif
                         }
                     }
                 )
