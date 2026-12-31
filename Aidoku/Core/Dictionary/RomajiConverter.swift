@@ -35,53 +35,140 @@ enum RomajiConverter {
         "pya": "ぴゃ", "pyu": "ぴゅ", "pyo": "ぴょ"
     ]
 
+    private static let kanaByKey: [UInt32: String] = {
+        var map: [UInt32: String] = Dictionary(minimumCapacity: kana.count)
+        for (key, value) in kana {
+            var packed: UInt32 = 0
+            for byte in key.utf8 {
+                packed = (packed << 8) | UInt32(byte)
+            }
+            map[packed] = value
+        }
+        return map
+    }()
+
     // convert romaji text to possible hiragana text (e.g. yonya -> [よんや, よにゃ])
     static func hiraganaCandidates(for text: String) -> Set<String>? {
-        let input = text.lowercased().filter { !$0.isWhitespace && $0 != "-" }
-        guard !input.isEmpty, input.allSatisfy({ $0.isLetter || $0 == "'" }) else { return nil }
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(text.utf8.count)
+
+        for char in text {
+            if char.isWhitespace || char == "-" {
+                continue
+            }
+            guard let ascii = char.asciiValue else {
+                return nil
+            }
+            if ascii >= 0x41 && ascii <= 0x5A { // 'A'...'Z'
+                bytes.append(ascii | 0x20)
+            } else if (ascii >= 0x61 && ascii <= 0x7A) || ascii == 0x27 { // 'a'...'z' or '\''
+                bytes.append(ascii)
+            } else {
+                return nil
+            }
+        }
+
+        let n = bytes.count
+        guard n > 0 else { return nil }
+
+        // Backward reachability DP eliminates O(2^N) dead-end backtracking on unparseable inputs.
+        var canReachEnd = [Bool](repeating: false, count: n + 1)
+        canReachEnd[n] = true
+
+        for i in stride(from: n - 1, through: 0, by: -1) {
+            let b0 = bytes[i]
+            let next = i + 1
+            var reachable = false
+
+            if next < n, b0 == bytes[next], isDoubleConsonant(b0), canReachEnd[next] {
+                reachable = true
+            }
+            if !reachable, b0 == UInt8(ascii: "n") {
+                if next == n {
+                    reachable = true
+                } else if bytes[next] == UInt8(ascii: "'") {
+                    if canReachEnd[next + 1] { reachable = true }
+                } else if !isVowel(bytes[next]) || bytes[next] == UInt8(ascii: "y") {
+                    if canReachEnd[next] { reachable = true }
+                }
+            }
+            if !reachable {
+                let k1 = UInt32(b0)
+                if canReachEnd[i + 1], kanaByKey[k1] != nil {
+                    reachable = true
+                } else if i + 2 <= n, canReachEnd[i + 2], kanaByKey[(k1 << 8) | UInt32(bytes[i + 1])] != nil {
+                    reachable = true
+                } else if i + 3 <= n, canReachEnd[i + 3],
+                          kanaByKey[(k1 << 16) | (UInt32(bytes[i + 1]) << 8) | UInt32(bytes[i + 2])] != nil {
+                    reachable = true
+                }
+            }
+
+            canReachEnd[i] = reachable
+        }
+
+        guard canReachEnd[0] else { return nil }
 
         var results = Set<String>()
-        var stack: [(index: String.Index, current: String)] = [(input.startIndex, "")]
+        var stack: [(index: Int, current: String)] = [(0, "")]
 
         while let state = stack.popLast(), results.count < 32 {
-            guard state.index < input.endIndex else {
+            let i = state.index
+            guard i < n else {
                 results.insert(state.current)
                 continue
             }
 
-            let char = input[state.index]
-            let nextIndex = input.index(after: state.index)
-            if nextIndex < input.endIndex, char == input[nextIndex], isDoubleConsonant(char) {
-                stack.append((nextIndex, state.current + "っ"))
+            let b0 = bytes[i]
+            let next = i + 1
+            if next < n, b0 == bytes[next], isDoubleConsonant(b0), canReachEnd[next] {
+                stack.append((next, state.current + "っ"))
             }
 
-            if char == "n" {
-                if nextIndex == input.endIndex {
-                    stack.append((nextIndex, state.current + "ん"))
-                } else if input[nextIndex] == "'" {
-                    stack.append((input.index(after: nextIndex), state.current + "ん"))
-                } else if !isVowel(input[nextIndex]) || input[nextIndex] == "y" {
-                    stack.append((nextIndex, state.current + "ん"))
+            if b0 == UInt8(ascii: "n") {
+                if next == n {
+                    stack.append((next, state.current + "ん"))
+                } else if bytes[next] == UInt8(ascii: "'") {
+                    if canReachEnd[next + 1] {
+                        stack.append((next + 1, state.current + "ん"))
+                    }
+                } else if (!isVowel(bytes[next]) || bytes[next] == UInt8(ascii: "y")), canReachEnd[next] {
+                    stack.append((next, state.current + "ん"))
                 }
             }
 
-            for length in [3, 2, 1] {
-                guard let endIndex = input.index(state.index, offsetBy: length, limitedBy: input.endIndex) else { continue }
-                let key = String(input[state.index..<endIndex])
-                if let value = kana[key] {
-                    stack.append((endIndex, state.current + value))
+            let k1 = UInt32(b0)
+            if i + 3 <= n, canReachEnd[i + 3] {
+                let k3 = (k1 << 16) | (UInt32(bytes[i + 1]) << 8) | UInt32(bytes[i + 2])
+                if let value = kanaByKey[k3] {
+                    stack.append((i + 3, state.current + value))
                 }
+            }
+            if i + 2 <= n, canReachEnd[i + 2] {
+                let k2 = (k1 << 8) | UInt32(bytes[i + 1])
+                if let value = kanaByKey[k2] {
+                    stack.append((i + 2, state.current + value))
+                }
+            }
+            if canReachEnd[i + 1], let value = kanaByKey[k1] {
+                stack.append((i + 1, state.current + value))
             }
         }
 
         return results.isEmpty ? nil : results
     }
 
-    private static func isVowel(_ character: Character) -> Bool {
-        character == "a" || character == "i" || character == "u" || character == "e" || character == "o"
+    @inline(__always)
+    private static func isVowel(_ byte: UInt8) -> Bool {
+        byte == UInt8(ascii: "a")
+            || byte == UInt8(ascii: "i")
+            || byte == UInt8(ascii: "u")
+            || byte == UInt8(ascii: "e")
+            || byte == UInt8(ascii: "o")
     }
 
-    private static func isDoubleConsonant(_ character: Character) -> Bool {
-        !isVowel(character) && character != "n" && character != "'"
+    @inline(__always)
+    private static func isDoubleConsonant(_ byte: UInt8) -> Bool {
+        !isVowel(byte) && byte != UInt8(ascii: "n") && byte != UInt8(ascii: "'")
     }
 }
