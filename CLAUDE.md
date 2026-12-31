@@ -23,3 +23,6 @@ Goal: make Aidoku a **native macOS app** (macosx SDK, NOT Mac Catalyst, NOT "Des
 
 ## Status log (keep updated as you work)
 - See task notes from the orchestrator for current baseline.
+- 2026-12-31 Stage 1 DONE: native macOS build succeeds (product at dd-mac/Build/Products/Debug/Aidoku.app; macOS has no
+  "-macosx" suffix), iOS simulator build still succeeds. UIKit-only UI files are excluded on macOS via
+  macos-excluded.txt + scripts/sync-macos-exclusions.py; macOS shell lives in Aidoku/App/macOS/. Details: PORTING-NOTES.md.
