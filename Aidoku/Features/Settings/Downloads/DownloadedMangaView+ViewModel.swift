@@ -22,6 +22,8 @@ extension DownloadedMangaView {
 
         // Non-reactive state for background management
         private var backgroundUpdateInProgress = false
+        private var backgroundUpdatePending = false
+        private var activeDeletionCount = 0
         private var lastUpdateId = UUID()
         private var updateDebouncer: Timer?
         private var cancellables = Set<AnyCancellable>()
@@ -116,9 +118,25 @@ extension DownloadedMangaView.ViewModel {
 
     /// Background update that preserves scroll position and selection state
     private func performBackgroundUpdate() async {
-        guard !backgroundUpdateInProgress else { return }
+        guard activeDeletionCount == 0 else {
+            backgroundUpdatePending = true
+            return
+        }
+        guard !backgroundUpdateInProgress else {
+            backgroundUpdatePending = true
+            return
+        }
         backgroundUpdateInProgress = true
-        defer { backgroundUpdateInProgress = false }
+        backgroundUpdatePending = false
+        defer {
+            backgroundUpdateInProgress = false
+            if backgroundUpdatePending && activeDeletionCount == 0 {
+                backgroundUpdatePending = false
+                Task { [weak self] in
+                    await self?.performBackgroundUpdate()
+                }
+            }
+        }
 
         let updateId = UUID()
         lastUpdateId = updateId
@@ -127,7 +145,7 @@ extension DownloadedMangaView.ViewModel {
         let newChapters = await DownloadManager.shared.getDownloadedChapters(for: manga.mangaIdentifier)
         let updatedMangaStatus = await fetchUpdatedMangaLibraryStatus()
 
-        guard updateId == lastUpdateId else { return }
+        guard updateId == lastUpdateId, activeDeletionCount == 0 else { return }
 
         // Update library status immediately (doesn't affect list)
         if updatedMangaStatus != manga.isInLibrary {
@@ -179,6 +197,32 @@ extension DownloadedMangaView.ViewModel {
                     chapterKey: chapter.chapterId
                 )
             ])
+        }
+    }
+
+    /// Immediate update for user-initiated multi-chapter deletions
+    func delete(chapters ids: Set<ChapterIdentifier>) {
+        let chapterKeys = Set(ids.map(\.chapterKey))
+        let selected = chapters.filter { chapterKeys.contains($0.chapterId) }
+        activeDeletionCount += 1
+        lastUpdateId = UUID()
+
+        // Optimistically update UI immediately
+        withAnimation(.easeOut(duration: 0.2)) {
+            chapters.removeAll { chapterKeys.contains($0.chapterId) }
+        }
+
+        // Perform actual deletion
+        Task {
+            await DownloadManager.shared.delete(chapters: selected.map {
+                .init(
+                    sourceKey: manga.sourceId,
+                    mangaKey: manga.mangaId,
+                    chapterKey: $0.chapterId
+                )
+            })
+            activeDeletionCount -= 1
+            await performBackgroundUpdate()
         }
     }
 
