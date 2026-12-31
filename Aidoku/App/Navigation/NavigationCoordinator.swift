@@ -72,22 +72,46 @@ class NavigationCoordinator: ObservableObject {
         }
     }
 
+    /// The coordinator that presented this one in a sheet (see `presentStack`).
+    weak var parent: NavigationCoordinator?
+
     func dismiss(animated: Bool = true) {
         if sheet != nil {
             sheet = nil
+        } else if let parent {
+            // like iOS dismissing a presented navigation controller: close the whole modal
+            parent.sheet = nil
         } else {
             pop(animated: animated)
         }
     }
+
+    /// Presents `view` in a sheet with its own navigation stack (the macOS counterpart of
+    /// presenting a `SwiftUINavigationViewController`), so pushes stay inside the sheet.
+    func presentStack<V: View>(_ view: V, minWidth: CGFloat = 520, minHeight: CGFloat = 480) {
+        let child = NavigationCoordinator(rootViewController: rootViewController)
+        child.parent = self
+        present(
+            CoordinatedNavigationStack(coordinator: child) {
+                view
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(NSLocalizedString("CANCEL")) { child.dismiss() }
+                        }
+                    }
+            }
+            .frame(minWidth: minWidth, minHeight: minHeight)
+        )
+    }
 }
 
-/// A `NavigationStack` bound to a macOS `NavigationCoordinator`.
 /// Optional handle to the enclosing stack's coordinator, for views that can't require
 /// the environment object (e.g. shared setting rows that also appear outside a stack).
 extension EnvironmentValues {
     @Entry var macNavigationCoordinator: NavigationCoordinator?
 }
 
+/// A `NavigationStack` bound to a macOS `NavigationCoordinator`.
 struct CoordinatedNavigationStack<Root: View>: View {
     @ObservedObject var coordinator: NavigationCoordinator
     @ViewBuilder let root: () -> Root

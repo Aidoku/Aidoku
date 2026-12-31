@@ -289,8 +289,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
                     openAction: .read
                 ))
                 return true
+            } else if let listing = link?.listing {
+                coordinator.push(SourceListingViewController(source: targetSource, listing: listing), title: listing.name)
+                return true
             }
-            // TODO(macOS-port): open source listings once Browse is ported.
         } catch {
             LogManager.logger.error("Failed to handle source deep link: \(error.localizedDescription)")
         }
@@ -344,7 +346,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     // MARK: Alerts
 
     func handleSourceMigration(source: AidokuRunner.Source) {
-        // TODO(macOS-port): port the iOS id-migration flow (needs MigrateResultsView on macOS).
+        // TODO(macOS-port): the iOS id-migration flow (AppDelegate.handleSourceMigration) compiles on macOS
+        // now (MigrateResultsView is in); extract it into a shared helper instead of duplicating it here.
         presentAlert(
             title: NSLocalizedString("SOURCE_BREAKING_CHANGE"),
             message: NSLocalizedString("SOURCE_BREAKING_CHANGE_TEXT")

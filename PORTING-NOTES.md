@@ -82,7 +82,7 @@ iOS must not regress, all macOS changes additive/gated).
    - `MacRootView.swift`: a `NavigationSplitView` sidebar (Library/Browse/History/Search/Settings) with a placeholder detail
      view and a loading overlay. The sidebar collapses on its own in narrow windows.
 
-## Stage 2: usable app (IN PROGRESS)
+## Stage 2: usable app (DONE)
 
 ### App shell (`Aidoku/App/macOS/`)
 - `MacRootView`: `NavigationSplitView` with a sidebar (Library, Browse, History, Search, Settings, Cmd-1…5). Each section has
@@ -198,13 +198,13 @@ iOS must not regress, all macOS changes additive/gated).
 - `FilterHeaderView` on macOS uses plain buttons and button-style menus with hidden indicators; AppKit pop-up chrome
   clashed with the chip styling.
 - No-op `keyboardType` and `textInputAutocapitalization` overloads on macOS.
-- Not ported yet: local file import (`LocalFileImportView`), the migrate-sources flow, and the legacy
-  `SourceViewController`. Legacy sources open in `MacSourceView`, which works through the runner abstraction.
+- Not ported yet: local file import (`LocalFileImportView`) and the legacy `SourceViewController`. Legacy sources open in `MacSourceView`, which works through the runner abstraction.
 
 ### Snapshot harness (DEBUG only: `App/macOS/MacSnapshotHarness.swift`)
 ```sh
 APP=dd-mac/Build/Products/Debug/Aidoku.app/Contents/MacOS/Aidoku
-$APP -snapshotDir /tmp/snap [-snapshotSection library|browse|search]  # main window: landscape, portrait, narrow
+$APP -snapshotDir /tmp/snap [-snapshotSection library|browse|search|history|settings]  # main window: 3 sizes
+$APP -snapshotDir /tmp/snap -snapshotSection settings -snapshotClick 400,138  # + a shot after clicking (x,y from top-left)
 $APP -snapshotDir /tmp/snap -snapshotReader                         # reader with generated pages: paged + strip at 3 sizes
 $APP -snapshotDir /tmp/snap -snapshotManga                          # manga detail + chapter list (canned series) at 3 sizes
 ```
@@ -234,14 +234,91 @@ Every screen below was checked with the harness at landscape (1280×800), portra
 - Fix: chapter rows (and other shared `Button` rows) use `.buttonStyle(.plain)` on macOS. The default bordered bezel
   made each row a grey card.
 
-## Known gaps / TODO(macOS-port) (grep the tag)
-- History and Settings sections are still placeholders.
-- Not yet copied from the iOS `AppDelegate`: `performMigration`, the Reachability Wi-Fi-only download observer, the
-  notifications delegate, and `scheduleAutoBackup`. Background tasks: BGTaskScheduler is unavailable; use
-  `NSBackgroundActivityScheduler`.
-- Texture and Gifu views elsewhere (animated GIF covers, list/grid nodes) need SwiftUI/Nuke replacements.
-- Year-in-Review share images, Anki vocab details, and the source id-migration flow are stubbed on macOS.
-- `NSColor` grays are approximations (alpha-blended `systemGray`).
+### History + Settings (shared views, un-excluded)
+- The sidebar's History and Settings sections now host the shared `HistoryView` and `SettingsView` in the section's
+  `CoordinatedNavigationStack`. History opens manga detail and the reader window, the same as Library.
+- Settings rows: `SettingView` applies `.buttonStyle(.plain)` on macOS, and its `NavigationLink(isActive:)` rows go
+  through `settingLink(destination:label:)`. On macOS that helper pushes via the `macNavigationCoordinator`
+  environment value, because the value-based `NavigationStack` ignores `isActive` links. Search-result pages push
+  through `path.push(_:title:)` instead of a `UIHostingController`.
+- Works natively:
+  - Source lists (add/remove)
+  - Downloads (downloaded manga, chapter export)
+  - Tracking (login via `ASWebAuthenticationSession`, anchored by `LoginShimViewController`)
+  - Categories, Backups (create/restore/export), Insights, Dictionaries (list + import), Updates, Download Queue
+    (Library toolbar), Migration
+- Appearance setting: applied through `NSApp.appearance` (`App/macOS/MacAppearance.swift`), at launch and on change.
+- Logs: "Display Logs" pushes `Features/Settings/macOS/MacLogView.swift`, a SwiftUI live log viewer with copy and
+  clear. "Export Logs" uses `PlatformShare`.
+- `Core/Utilities/Platform/SwiftUIWrappers+macOS.swift`: same-named stand-ins for the iOS wrappers.
+  - `SafariView` opens the URL in the default browser, then dismisses.
+  - `DocumentPickerView` runs an `NSOpenPanel`, then dismisses.
+- Shims added:
+  - `NSColor.resolvedColor(with:)` and `NSImage.withTintColor(_:renderingMode:)`
+  - `ListStyle.grouped`/`.insetGrouped` mapped to `.inset`
+  - `customSearchable(...)` mapped to `.searchable`
+  - `onReportScrollVisibilityChange`
+- Tracking from manga detail:
+  - The tracker button presents `TrackerListView` in a sheet. The iOS `TrackerModalViewController` only hosts this
+    view.
+  - The progress counter uses a popover with a field and stepper instead of the `UIPickerView` coordinator.
+  - The chapter offset is set through a text-field alert.
+- Migration: the manga "Migrate" action uses `NavigationCoordinator.presentStack(_:)`. This is a sheet with its own
+  stack, so pushes stay inside it, and `dismiss()` closes the whole sheet, matching how iOS dismisses a presented
+  navigation controller.
+- Source deep links open listings as well as manga.
+- Downloads and Downloaded Manga have no iOS editing-toolbar chrome on macOS (it's a no-op there). Their SwiftUI
+  toolbar items still work.
+
+## Final feature matrix (macOS native build)
+
+### Fully native on macOS
+| Area | Implementation |
+|---|---|
+| App shell | `NavigationSplitView` sidebar (Library/Browse/Search/History/Settings). Collapses when narrow. Menus and commands. |
+| Library | `MacLibraryView`: grid/list, categories, sort/filter, refresh, Updates, Download Queue |
+| Manga detail + chapters | Shared `MangaView` (SwiftUI). Category sheet, tracker sheet, migrate sheet, share. |
+| Reader | `Features/Reader/macOS`: paged (single/spread) and vertical strip, text pages. Separate window, `NSWindow` fullscreen. |
+| Browse / sources | `MacBrowseView`, `MacSourceView` (home, listings, filters, source settings), source install/lists |
+| Search | `MacSearchView`: global search across sources |
+| History | Shared `HistoryView` |
+| Settings | Shared `SettingsView` and all setting pages (appearance, library, reader, dictionaries, tracking, iCloud sync, advanced, about) |
+| Source lists, Downloads, Backups, Categories, Insights | Shared SwiftUI views |
+| Trackers | Login sheets (`ASWebAuthenticationSession`), tracker list/search/settings |
+| Updates, Download queue, Migration | Shared SwiftUI views |
+| Logs | `MacLogView` (SwiftUI) |
+
+### Gated out on macOS (iOS-only code paths, excluded via `macos-excluded.txt` or `#if`)
+| Gated out | Why / macOS replacement |
+|---|---|
+| UIKit tab/navigation shell (`TabBarController`, `NavigationController`, `SceneDelegate`, `AppDelegate`) | Replaced by `App/macOS` (SwiftUI `App`, `MacAppDelegate`) |
+| UIKit view controllers (Library/Browse/Search/Manga/Source/MangaList/SourceListing) | Replaced by SwiftUI macOS views or same-named SwiftUI stand-ins |
+| Texture reader (`Readers/Paged`, `Webtoon`, `Text/*`, `Page`, `Toolbar`) and `App/Common/AsyncDisplayKit` | Native SwiftUI reader |
+| Legacy source UI (`Features/Source/Legacy/*`) | Legacy sources run through the runner in `MacSourceView` |
+| Year in Review (`Features/Settings/YearInReview/**`, Settings/Insights entry points) | TODO: UIKit vertical pager and share-image renderer |
+| Reader dictionary overlay/popup (`Features/Dictionary/Overlay`, `Popup`, `ReaderDictionaryCoordinator`) | TODO: needs text selection in the SwiftUI reader |
+| Anki vocab details (`DictionaryVocabDetailsView`) | TODO: `UITextView`/`UIMenu` screen; the vocab list works but rows don't open details |
+| Local file import (`LocalFileImportView`) | TODO: document-picker and UIKit flow |
+| `TrackerModalViewController`, `TrackerSettingOptionViewCoordinator` | Replaced by a sheet and a popover |
+| `LogViewController` | Replaced by `MacLogView` |
+| `ImagePicker`, `InterfaceOrientationsViewModifier`, `IncognitoBannerView` | Not applicable. There are no orientations. Incognito is a setting toggle. |
+| Background tasks (BGTaskScheduler), auto-backup scheduling | TODO: `NSBackgroundActivityScheduler`. Library refreshes on launch. |
+
+### Remaining TODO(macOS-port) (`grep -rn "TODO(macOS-port)" Aidoku`)
+1. Year in Review: port the pager and share images (`YearInReviewManager`, `SettingsView`, `InsightsView`).
+2. Anki vocab details on macOS (`DictionaryVocabListView`, `AnkiManager`).
+3. Source id-migration flow: extract `AppDelegate.handleSourceMigration` into a shared helper (`MacAppDelegate`).
+   It currently only alerts.
+4. `migrateSettings()` body from the iOS `AppDelegate` (`MacAppDelegate`).
+5. Background refresh and auto-backup via `NSBackgroundActivityScheduler` (`MacAppDelegate`, `BackupManager`).
+6. Review the minimal UIKit/SwiftUI shims (`UIKitCompat+macOS`, `SwiftUICompat+macOS`). Replace call sites with
+   native APIs where it helps, e.g. `fullScreenCover` → sheet.
+7. Not tagged but open:
+   - Reader dictionary lookup
+   - Local file import
+   - Reachability Wi-Fi-only download observer and the notifications delegate
+   - Texture/Gifu replacements for animated covers
+   - `NSColor` gray approximations
 
 ## Commands
 ```sh

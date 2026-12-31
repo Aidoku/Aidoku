@@ -29,3 +29,6 @@ Goal: make Aidoku a **native macOS app** (macosx SDK, NOT Mac Catalyst, NOT "Des
 - 2026-12-31 Stage 2: Library, Manga detail + chapter list, and a native SwiftUI reader (paged + strip, own window,
   NSWindow fullscreen) done; macOS + iOS sim builds green. DEBUG snapshot harness: `-snapshotDir <dir> [-snapshotReader]`.
   Browse/Source + Search done too (Stage 2 steps 1-4). Remaining placeholders: History, Settings sections.
+- 2026-12-31 History + Settings ported (source lists, downloads, trackers incl. login, backups, categories,
+  insights, logs, updates, download queue, migration); both builds green. Final feature matrix + remaining
+  TODO(macOS-port) list: PORTING-NOTES.md "Final feature matrix".

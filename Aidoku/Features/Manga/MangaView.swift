@@ -629,13 +629,13 @@ extension MangaView {
 #endif
             },
             migrate: {
-#if os(macOS)
-                // TODO(macOS-port): migration flow (MigrateSelectDestinationView) is not ported yet.
-#else
                 let migrateView = MigrateSelectDestinationView(
                     selectedSeries: [viewModel.manga],
                     selectedSources: viewModel.source.flatMap { [$0.toInfo()] } ?? []
                 )
+#if os(macOS)
+                path.presentStack(migrateView)
+#else
                 let viewController = SwiftUINavigationViewController(rootView: migrateView)
                 path.present(viewController)
 #endif
