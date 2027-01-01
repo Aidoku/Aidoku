@@ -27,6 +27,7 @@
 // Library
 "LIBRARY" = "书架";
 "LIBRARY_SEARCH" = "在书架查找";
+"LIBRARY_LOAD_FAILED" = "书架加载失败";
 "LIBRARY_EMPTY" = "书架为空";
 "ADD_TO_LIBRARY" = "添加到书架";
 "REMOVE_FROM_LIBRARY" = "从书架删除";

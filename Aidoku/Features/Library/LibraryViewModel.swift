@@ -157,8 +157,12 @@ class LibraryViewModel {
         currentCategory?.isEmpty ?? false
     }
     private(set) var actuallyEmpty = true
+    private(set) var loadFailed = false
+    private var loadGeneration = 0
+    private let container: NSPersistentContainer
 
-    init() {
+    init(container: NSPersistentContainer = CoreDataManager.shared.container) {
+        self.container = container
         let filtersData = AppSettings.library.filtersData.get()
         if let filtersData {
             let filters = try? JSONDecoder().decode([LibraryFilter].self, from: filtersData)
@@ -196,7 +200,8 @@ extension LibraryViewModel {
     }
 
     func refreshCategories(skipDataLoad: Bool = false) async {
-        (categories, filterGroups) = await CoreDataManager.shared.container.performBackgroundTask { @Sendable context in
+        guard CoreDataManager.hasLibraryStore(in: container) else { return }
+        (categories, filterGroups) = await container.performBackgroundTask { @Sendable context in
             (
                 CoreDataManager.shared.getCategoryTitles(context: context),
                 CoreDataManager.shared.getFilterGroups(context: context)
@@ -217,6 +222,13 @@ extension LibraryViewModel {
 
     // swiftlint:disable:next cyclomatic_complexity
     func loadLibrary() async {
+        loadGeneration += 1
+        let generation = loadGeneration
+        guard CoreDataManager.hasLibraryStore(in: container) else {
+            loadFailed = true
+            return
+        }
+
         // handle filter groups
         let filters = self.activeFilters
         let currentCategory = (isInUncategorizedCategory || isInRealCategory) ? self.currentCategory : nil
@@ -227,7 +239,7 @@ extension LibraryViewModel {
             pinnedManga,
             manga,
             sourceKeys
-        ) = await CoreDataManager.shared.container.performBackgroundTask { @Sendable [sortMethod, sortAscending, pinType] context in
+        ) = await container.performBackgroundTask { @Sendable [sortMethod, sortAscending, pinType] context in
             var pinnedManga: [MangaInfo] = []
             var manga: [MangaInfo] = []
             var sourceKeys: Set<String> = []
@@ -250,7 +262,12 @@ extension LibraryViewModel {
                     )
                 ]
             }
-            guard let libraryObjects = try? context.fetch(request) else {
+            let libraryObjects: [LibraryMangaObject]
+            do {
+                libraryObjects = try context.fetch(request)
+            } catch {
+                let failure = error as NSError
+                LogManager.logger.error("Library fetch failed (\(failure.domain) \(failure.code))")
                 return (false, true, pinnedManga, manga, sourceKeys)
             }
 
@@ -363,6 +380,8 @@ extension LibraryViewModel {
             return (true, actuallyEmpty, pinnedManga, manga, sourceKeys)
         }
 
+        guard generation == loadGeneration else { return }
+        loadFailed = !success
         guard success else { return }
 
         self.pinnedManga = pinnedManga
@@ -373,7 +392,9 @@ extension LibraryViewModel {
         self.actuallyEmpty = actuallyEmpty
 
         await fetchUnreads(skipSortCheck: true)
+        guard generation == loadGeneration else { return }
         await fetchDownloadCounts()
+        guard generation == loadGeneration else { return }
 
         let countFilters = filters.filter { $0.type == .downloaded || $0.type == .hasUnread }
         if !countFilters.isEmpty {

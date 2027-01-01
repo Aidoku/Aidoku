@@ -102,6 +102,7 @@
 // Library
 "LIBRARY" = "書庫";
 "LIBRARY_SEARCH" = "在書庫中尋找";
+"LIBRARY_LOAD_FAILED" = "書庫載入失敗";
 "LIBRARY_EMPTY" = "書庫為空";
 "ADD_TO_LIBRARY" = "加入書庫";
 "REMOVE_FROM_LIBRARY" = "從書庫移除";

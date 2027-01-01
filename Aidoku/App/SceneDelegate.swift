@@ -67,6 +67,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         contentHideView.removeFromSuperview()
+        CoreDataManager.shared.recoverLibraryStoreIfNeeded()
 
         Task {
             await YearInReviewManager.shared.generateIfAvailable()
