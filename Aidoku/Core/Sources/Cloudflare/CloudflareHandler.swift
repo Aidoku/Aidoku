@@ -401,8 +401,7 @@ extension HTTPCookieStorage {
             let domain = cookie.domain
                 .lowercased()
                 .trimmingCharacters(in: CharacterSet(charactersIn: "."))
-            let path = url.path.isEmpty ? "/" : url.path
-            return (host == domain || host.hasSuffix("." + domain)) && path.hasPrefix(cookie.path)
+            return host == domain || host.hasSuffix("." + domain)
         }
     }
 }

@@ -103,7 +103,13 @@ extension AidokuRunner.Source {
                 forHTTPHeaderField: "User-Agent"
             )
         }
-        let cookies = HTTPCookie.requestHeaderFields(with: HTTPCookieStorage.shared.allCookies(for: url) ?? [])
+        let path = url.path.isEmpty ? "/" : url.path
+        let matchingCookies = HTTPCookieStorage.shared.allCookies(for: url)?.filter { cookie in
+            path == cookie.path || path.hasPrefix(
+                cookie.path.hasSuffix("/") ? cookie.path : cookie.path + "/"
+            )
+        } ?? []
+        let cookies = HTTPCookie.requestHeaderFields(with: matchingCookies)
         for (key, value) in cookies {
             if key == "Cookie" {
                 var cookieString = value
