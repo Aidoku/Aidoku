@@ -37,6 +37,7 @@ class ReaderWebtoonPageNode: BaseObservingCellNode {
 
     private var shouldShowLiveTextButton = false
     private var liveTextAnalysisTask: Task<Void, Never>?
+    private var translationTask: Task<Void, Never>?
 
     private var hasScheduledDictionaryTextAnalysis = false
     private var needsDictionaryOverlayRender = false
@@ -121,6 +122,7 @@ class ReaderWebtoonPageNode: BaseObservingCellNode {
     deinit {
         cancelLiveTextAnalysis()
         cancelDictionaryTextAnalysis()
+        translationTask?.cancel()
     }
 
     override func layout() {
@@ -162,6 +164,8 @@ class ReaderWebtoonPageNode: BaseObservingCellNode {
 
         cancelLiveTextAnalysis()
         cancelDictionaryTextAnalysis()
+        // a page scrolled past that's waiting to be translated isn't needed anymore
+        translationTask?.cancel()
         clearDisplayedImage()
         clearDictionaryOverlays()
         hasScheduledDictionaryTextAnalysis = false
@@ -509,6 +513,35 @@ extension ReaderWebtoonPageNode {
         await loadImage(url: extractedURL, context: nil)
     }
 
+    /// Swaps in the translated image when it's ready.
+    @available(iOS 18.0, *)
+    private func translateDisplayedImage(_ image: UIImage) {
+        translationTask?.cancel()
+        guard imageNode.animatedData == nil, imageNode.imageView?.isAnimatingGIF != true else { return }
+        translationTask = Task { @MainActor [weak self, page] in
+            guard
+                let translated = await PageTranslator.shared.translate(image, page: page),
+                let self,
+                self.imageNode.image === image
+            else { return }
+            self.showPageImageVersion(translated)
+        }
+    }
+
+    /// Shows another version of the page image, its translation or original, with Live Text for it
+    /// and the dictionary overlays only on the original.
+    func showPageImageVersion(_ image: UIImage) {
+        imageNode.image = image
+        liveTextAnalysisTask?.cancel()
+        liveTextAnalysisTask = nil
+        if #available(iOS 16.0, *), imageNode.imageAnalaysisInteraction != nil {
+            Task { @MainActor in
+                await analyzeLiveText()
+            }
+        }
+        renderDictionaryOverlaysIfNeeded()
+    }
+
     private func loadText(_ text: String) {
         self.text = text
         if isNodeLoaded {
@@ -524,7 +557,13 @@ extension ReaderWebtoonPageNode {
 
         if let image {
             progressNode.isHidden = true
-            imageNode.image = image
+            // this runs again when the page becomes visible, which keeps the version of the image that's shown (its translation)
+            if imageNode.image !== image && imageNode.image?.pageTranslationOriginal !== image {
+                imageNode.image = image
+                if #available(iOS 18.0, *), AppSettings.reader.translatePages.get() {
+                    translateDisplayedImage(image)
+                }
+            }
 
             Task { @MainActor in
                 imageNode.isUserInteractionEnabled = true
@@ -583,7 +622,8 @@ extension ReaderWebtoonPageNode {
     private func analyzeLiveText() async {
         guard
             #available(iOS 16.0, *),
-            let image,
+            // the shown version of the image, e.g. its translation
+            let image = imageNode.image ?? image,
             (image.cgImage?.height ?? Int(image.size.height * image.scale)) <= 8192
         else {
             return
@@ -699,7 +739,9 @@ extension ReaderWebtoonPageNode {
             AppSettings.dictionary.textOverlayMode.get(),
             let textRecognizer,
             let image,
-            let imageView = imageNode.imageView
+            let imageView = imageNode.imageView,
+            // the text was recognized in the original, not a translation shown instead
+            imageNode.image?.pageTranslationOriginal == nil
         else {
             return
         }

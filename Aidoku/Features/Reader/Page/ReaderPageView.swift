@@ -45,6 +45,7 @@ class ReaderPageView: UIView {
     private static let sharedImageAnalyzer = ImageAnalyzer()
     private var liveTextTask: Task<Void, Never>?
     private var liveTextGeneration = 0
+    private var translationTask: Task<Void, Never>?
 
     private var needsDictionaryOverlayRender = false
     private var dictionaryAnalysisTask: Task<Void, Never>?
@@ -79,6 +80,8 @@ class ReaderPageView: UIView {
 
     deinit {
         cancelDictionaryTextAnalysis()
+        // a page that's waiting to be translated isn't needed anymore
+        translationTask?.cancel()
     }
 
     func configure() {
@@ -477,6 +480,33 @@ extension ReaderPageView {
         fixImageSize()
         startLiveTextAnalysis()
         scheduleDictionaryTextAnalysis()
+        if #available(iOS 18.0, *), gifData == nil, AppSettings.reader.translatePages.get() {
+            translatePageImage()
+        }
+    }
+
+    /// Shows the original image and swaps in the translated one when it's ready.
+    @available(iOS 18.0, *)
+    private func translatePageImage() {
+        translationTask?.cancel()
+        // also the halves of a split wide page, which are cut from the original right away
+        guard let image = imageView.image, let page = currentPage else { return }
+        translationTask = Task { [weak self] in
+            guard
+                let translated = await PageTranslator.shared.translate(image, page: page),
+                let self,
+                self.imageView.image === image
+            else { return }
+            self.showPageImageVersion(translated)
+        }
+    }
+
+    /// Shows another version of the page image, its translation or original, with Live Text for it
+    /// and the dictionary overlays only on the original.
+    func showPageImageVersion(_ image: UIImage) {
+        imageView.image = image
+        startLiveTextAnalysis()
+        renderDictionaryOverlaysIfNeeded()
     }
 }
 
@@ -582,7 +612,9 @@ extension ReaderPageView {
             AppSettings.dictionary.enable.get(),
             AppSettings.dictionary.textOverlayMode.get(),
             let textRecognizer,
-            let image = imageView.image
+            let image = imageView.image,
+            // the text was recognized in the original, not a translation shown instead
+            image.pageTranslationOriginal == nil
         else {
             return
         }
