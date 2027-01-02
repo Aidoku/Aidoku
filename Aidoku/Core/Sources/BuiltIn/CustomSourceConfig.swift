@@ -14,6 +14,7 @@ enum CustomSourceConfig {
     case komga(KeyNameServer)
     case kavita(KeyNameServer)
     case suwayomi(KeyNameServer)
+    case sumidoku(KeyNameServer)
 
     struct KeyNameServer {
         let key: String
@@ -35,6 +36,8 @@ extension CustomSourceConfig {
                 .kavita(key: config.key, name: config.name, server: config.server)
             case let .suwayomi(config):
                 .suwayomi(key: config.key, name: config.name, server: config.server)
+            case let .sumidoku(config):
+                .sumidoku(key: config.key, name: config.name, server: config.server)
         }
     }
 }
@@ -85,6 +88,11 @@ extension CustomSourceConfig {
                 let name = try decodeString()
                 let server = try decodeString()
                 self = .suwayomi(.init(key: key, name: name, server: server))
+            case 5:
+                let key = try decodeString()
+                let name = try decodeString()
+                let server = try decodeString()
+                self = .sumidoku(.init(key: key, name: name, server: server))
             default:
                 throw DecodingError.dataCorrupted(.init(
                     codingPath: [],
@@ -117,6 +125,13 @@ extension CustomSourceConfig {
                 }
             case let .suwayomi(config):
                 bytes.append(4)
+                for string in [config.key, config.name, config.server] {
+                    let utf8 = [UInt8](string.utf8)
+                    varInt(UInt64(utf8.count), data: &bytes)
+                    bytes.append(contentsOf: utf8)
+                }
+            case let .sumidoku(config):
+                bytes.append(5)
                 for string in [config.key, config.name, config.server] {
                     let utf8 = [UInt8](string.utf8)
                     varInt(UInt64(utf8.count), data: &bytes)

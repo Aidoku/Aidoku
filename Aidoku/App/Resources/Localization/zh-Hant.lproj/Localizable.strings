@@ -715,6 +715,10 @@
 "SUWAYOMI_TAGLINE" = "漫畫來源伺服器";
 "SUWAYOMI_INFO" = "Suwayomi 是一款自行託管的漫畫閱讀伺服器，可執行為 Mihon（Tachiyomi）建置的擴充功能。若要使用此來源，您需要先設定並執行 Suwayomi 伺服器。";
 "SUWAYOMI_SETUP" = "Suwayomi 設定";
+"SUMIDOKU" = "Sumidoku";
+"SUMIDOKU_TAGLINE" = "自行託管漫畫伺服器";
+"SUMIDOKU_INFO" = "Sumidoku 是一款自行託管的漫畫伺服器，可執行 Aidoku WASM 來源、OPDS 目錄和本機檔案。若要使用此來源，您需要先設定並執行 Sumidoku 伺服器。";
+"SUMIDOKU_SETUP" = "Sumidoku 設定";
 "STATUS_LICENSED" = "已授權";
 "STATUS_PUBLISHING_FINISHED" = "已出版完畢";
 "AUTHOR_NAME" = "作者姓名";

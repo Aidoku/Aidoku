@@ -25,6 +25,7 @@ struct SourceIconView: View {
                 case let x where x.hasPrefix(KomgaSourceRunner.sourceKeyPrefix): "komga"
                 case let x where x.hasPrefix(KavitaSourceRunner.sourceKeyPrefix): "kavita"
                 case let x where x.hasPrefix(SuwayomiSourceRunner.sourceKeyPrefix): "suwayomi"
+                case let x where x.hasPrefix(SumidokuSourceRunner.sourceKeyPrefix): "sumidoku"
                 default: "MangaPlaceholder"
             }
             Image(imageName)

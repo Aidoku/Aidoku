@@ -207,6 +207,8 @@ class SourceTableViewCell: UITableViewCell {
                     iconView.image = UIImage.kavita
                 case let x where x.hasPrefix(SuwayomiSourceRunner.sourceKeyPrefix):
                     iconView.image = UIImage.suwayomi
+                case let x where x.hasPrefix(SumidokuSourceRunner.sourceKeyPrefix):
+                    iconView.image = UIImage.sumidoku
                 default:
                     break
             }
