@@ -170,6 +170,14 @@ extension CoreDataManager {
         }
     }
 
+    func addToDefaultCategory(mangaId: MangaIdentifier, context: NSManagedObjectContext) {
+        guard
+            let defaultCategory = AppSettings.library.defaultCategory.get(),
+            hasCategory(title: defaultCategory, context: context)
+        else { return }
+        addCategoriesToManga(mangaId: mangaId, categories: [defaultCategory], context: context)
+    }
+
     func addCategoriesToManga(mangaId: MangaIdentifier, categories: [String]) async {
         await container.performBackgroundTask { context in
             self.addCategoriesToManga(mangaId: mangaId, categories: categories, context: context)

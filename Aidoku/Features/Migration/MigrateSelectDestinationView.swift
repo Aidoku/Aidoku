@@ -69,9 +69,9 @@ struct MigrateSelectDestinationView: View {
                 Button(NSLocalizedString("CONTINUE")) {
                     Task {
                         let allSources = await SourceManager.shared.getLoadedSources()
-                        var sources: [AidokuRunner.Source] = []
-                        for source in allSources where selectedSources.contains(where: { $0.sourceId == source.key }) {
-                            sources.append(source)
+                        // keep the user's order, since it's the order sources are searched in
+                        let sources = selectedSources.compactMap { info in
+                            allSources.first { $0.key == info.sourceId }
                         }
                         if selectedSeries.count == 1 {
                             path.push(MigrateSingleSearchView(

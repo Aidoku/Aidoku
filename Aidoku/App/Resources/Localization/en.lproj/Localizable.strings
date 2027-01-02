@@ -836,6 +836,9 @@
 "SELECTED_%i_OF_%i" = "Selected (%i/%i)";
 "MIGRATE_%i_OF_%i" = "Migrate (%i/%i)";
 "SHOW_ENTRY" = "Show Entry";
+"MIGRATION_FAILED" = "Migration Failed";
+"MIGRATION_FAILED_%i_TEXT" = "Unable to migrate %i series. The following entries were left unchanged:";
+"CLOSE" = "Close";
 
 "SOURCE_BREAKING_CHANGE" = "Source Breaking Change";
 "SOURCE_BREAKING_CHANGE_TEXT" = "This source had a breaking change and requires migration to keep your library and history.";
