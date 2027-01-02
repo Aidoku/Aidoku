@@ -110,7 +110,7 @@ class VerticalContentOffsetPreservingLayout: UICollectionViewFlowLayout {
                 let indexPath = IndexPath(item: itemIndex, section: section)
                 let attributes = UICollectionViewLayoutAttributes(forCellWith: indexPath)
 
-                let size = CGSize(width: width, height: getHeight(for: indexPath))
+                let size = CGSize(width: width, height: pixelAlignedHeight(for: indexPath))
                 attributes.frame = CGRect(origin: CGPoint(x: 0, y: origin), size: size)
                 currentAttributes[indexPath] = attributes
                 itemIdentifiers[indexPath] = itemIdentifier(for: indexPath)
@@ -194,6 +194,12 @@ class VerticalContentOffsetPreservingLayout: UICollectionViewFlowLayout {
             height += (attributes?.frame.height ?? 0) + minimumLineSpacing
         }
         return height * scale
+    }
+
+    private func pixelAlignedHeight(for indexPath: IndexPath) -> CGFloat {
+        let scale = UIScreen.main.scale
+        // match ASFloorPixelValue, which ignores floating point error just below a whole pixel
+        return floor((getHeight(for: indexPath) + CGFloat(Float.ulpOfOne)) * scale) / scale
     }
 
     override func layoutAttributesForItem(at indexPath: IndexPath) -> UICollectionViewLayoutAttributes? {
